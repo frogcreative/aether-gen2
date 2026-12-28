@@ -27,22 +27,28 @@ export async function replant(bot, block, signal) {
   if (bot.blockAt(block.position)?.name === 'air') await bot.placeBlock(soil, up)
 }
 
-// Three by three, one open entrance facing +Z. Place the roof centre against the rear roof.
-export function blueprint(center) {
+export function blueprint(center, radius = 1) {
   const cells = []
   for (let y = 0; y <= 2; y++) {
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [-1, 0], [1, 0]]) {
-      cells.push({ pos: center.offset(x, y, z), face: up })
+    for (let x = -radius; x <= radius; x++) {
+      for (let z = -radius; z <= radius; z++) {
+        if (Math.max(Math.abs(x), Math.abs(z)) !== radius || (x === 0 && z === radius)) continue
+        cells.push({ pos: center.offset(x, y, z), face: up })
+      }
     }
   }
-  cells.push({ pos: center.offset(0, 2, 0), face: new Vec3(0, 0, 1) })
-  cells.push({ pos: center.offset(0, 2, 1), face: new Vec3(0, 0, 1) })
+  // Build roof strips from the back wall towards the open entrance.
+  for (let x = 1 - radius; x < radius; x++) {
+    for (let z = 1 - radius; z < radius || (x === 0 && z === radius); z++) {
+      cells.push({ pos: center.offset(x, 2, z), face: new Vec3(0, 0, 1) })
+    }
+  }
   return cells
 }
 
-function flat(bot, center) {
-  for (let x = -1; x <= 1; x++) {
-    for (let z = -1; z <= 1; z++) {
+function flat(bot, center, radius) {
+  for (let x = -radius; x <= radius; x++) {
+    for (let z = -radius; z <= radius; z++) {
       const floor = bot.blockAt(center.offset(x, -1, z))
       if (!['grass_block', 'dirt', 'stone', 'sand', 'gravel'].includes(floor?.name)) return false
       for (let y = 0; y <= 2; y++) {
@@ -50,22 +56,23 @@ function flat(bot, center) {
       }
     }
   }
-  return bot.blockAt(center.offset(0, 0, 2))?.name === 'air' &&
-    bot.blockAt(center.offset(0, 1, 2))?.name === 'air' &&
-    bot.blockAt(center.offset(0, -1, 2))?.boundingBox === 'block'
+  return bot.blockAt(center.offset(0, 0, radius + 1))?.name === 'air' &&
+    bot.blockAt(center.offset(0, 1, radius + 1))?.name === 'air' &&
+    bot.blockAt(center.offset(0, -1, radius + 1))?.boundingBox === 'block'
 }
 
-function shelter(bot, memory, items, wood) {
+function shelter(bot, memory, items, wood, large) {
   const boards = items.filter(i => i.name.endsWith('_planks'))
   let center = memory.point('site')
+  const radius = center ? memory.data.radius || 1 : large ? 2 : 1
   if (!center) {
-    if (boards.reduce((n, i) => n + i.count, 0) < 23) return wood()
+    if (boards.reduce((n, i) => n + i.count, 0) < (radius === 2 ? 55 : 23)) return wood()
     const feet = bot.entity.position.floored()
     for (const [x, z] of [[0, 0], [3, 0], [-3, 0], [0, -3], [0, 3]]) {
       const point = feet.offset(x, 0, z)
-      if (flat(bot, point)) {
+      if (flat(bot, point, radius)) {
         center = point
-        memory.save({ site: point.toArray() })
+        memory.save({ site: point.toArray(), radius })
         break
       }
     }
@@ -73,7 +80,7 @@ function shelter(bot, memory, items, wood) {
   }
   if (!boards.length && !bot.entity.position.floored().equals(center)) return wood()
   if (!bot.entity.position.floored().equals(center)) return { kind: 'travel', point: center, key: 'site' }
-  const next = blueprint(center).find(cell => !bot.blockAt(cell.pos)?.name.endsWith('_planks'))
+  const next = blueprint(center, radius).find(cell => !bot.blockAt(cell.pos)?.name.endsWith('_planks'))
   if (!next) {
     memory.save({ home: center.toArray(), site: null })
     return
@@ -159,7 +166,7 @@ export function camp(bot, options, resources) {
   const home = memory.point('home')
   // Leave the entrance clear when setting up workstations.
   if (home && here.floored().equals(home) && !blocked.has('exit')) {
-    return { kind: 'travel', point: home.offset(0, 0, 2), key: 'exit' }
+    return { kind: 'travel', point: home.offset(0, 0, (memory.data.radius || 1) + 1), key: 'exit' }
   }
   const furnace = station(bot, memory, 'furnace')
   const pending = memory.data.pending
@@ -188,9 +195,28 @@ export function camp(bot, options, resources) {
   if (ore) return dig(ore)
   if (options.task) return { kind: 'explore' }
   if (buildHome && bot.game.dimension === 'overworld' && !blocked.has('site') && !memory.point('home')) {
-    const job = shelter(bot, memory, items, wood)
+    const job = shelter(bot, memory, items, wood, options.large)
     if (job) return job
     if (memory.point('home')) return { kind: 'rest' }
+  }
+  if (options.farm && !blocked.has('garden')) {
+    const seed = items.find(i => Object.values(seeds).includes(i.name))
+    if (seed) {
+      const soil = find(/^(grass_block|dirt|farmland)$/, 8, b => {
+        const p = b.position
+        return bot.blockAt(p.plus(up))?.name === 'air' && !p.plus(up).equals(here.floored()) &&
+          (!home || home.distanceTo(p) > 4) &&
+          [[1,0],[-1,0],[0,1],[0,-1]].some(([x,z]) => bot.blockAt(p.offset(x,0,z))?.name === 'water')
+      }, 160)
+      if (soil) {
+        const hoe = items.find(i => i.name.endsWith('_hoe'))
+        if (!hoe && soil.name !== 'farmland') {
+          if (count('stick') < 2) return planks(2) ? craft('stick') : wood()
+          return planks(2) ? benchRecipe('wooden_hoe') : wood()
+        }
+        return { kind: 'garden', block: soil, hoe, seed, key: 'garden' }
+      }
+    }
   }
   if (home && here.distanceTo(home) <= 14 && !memory.point('chest')) {
     if (count('chest')) return place('chest')
@@ -198,4 +224,20 @@ export function camp(bot, options, resources) {
     return wood()
   }
   if (!blocked.has('store')) return stash(bot, memory, items)
+}
+
+export async function plant(bot, job, signal) {
+  const { block, hoe, seed } = job
+  const p = block.position
+  if (block.name !== 'farmland') {
+    await bot.equip(hoe, 'hand')
+    signal.throwIfAborted()
+    await bot.activateBlock(block, up)
+    await wait(400, undefined, { signal })
+  }
+  await bot.equip(seed, 'hand')
+  signal.throwIfAborted()
+  const soil = bot.blockAt(p)
+  if (soil?.name !== 'farmland' || bot.blockAt(p.plus(up))?.name !== 'air') throw new Error('Lahan belum siap')
+  await bot.placeBlock(soil, up)
 }

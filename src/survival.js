@@ -1,7 +1,7 @@
 import { duel } from './combat.js'
 import { organize, safeCut, tunnel } from './mining.js'
 import { handOver } from './tasks.js'
-import { build, camp, field, replant, smelt, stash, store } from './camp.js'
+import { build, camp, plant, field, replant, smelt, stash, store } from './camp.js'
 import { Vec3 } from 'vec3'
 import navigation from 'mineflayer-pathfinder'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -178,7 +178,7 @@ function placement(bot, bed, memory) {
   for (const dir of sides) {
     const p = feet.plus(dir)
     const home = memory?.point('home') || memory?.point('site')
-    if (home && [0, 1, 2].some(z => home.offset(0, 0, z).equals(p))) continue
+    if (home && [0, 1, 2, 3].some(z => home.offset(0, 0, z).equals(p))) continue
     const clear = at => bot.blockAt(at)?.name === 'air' && bot.blockAt(at.minus(up))?.boundingBox === 'block'
     if (clear(p) && (!bed || clear(p.plus(dir)))) return bot.blockAt(p.minus(up))
   }
@@ -227,12 +227,14 @@ export async function perform(bot, job, signal) {
       return build(bot, job, signal)
     case 'store':
     case 'smelt':
+    case 'garden':
     case 'farm':
       await approach(block.position, 2)
       check()
       if (bot.blockAt(block.position)?.name !== block.name) throw new Error('Target berubah')
       if (job.kind === 'store') return store(bot, job, signal)
       if (job.kind === 'smelt') return smelt(bot, job, signal)
+      if (job.kind === 'garden') return plant(bot, job, signal)
       return replant(bot, block, signal)
     case 'defend':
       return duel(bot, job, signal, visible)

@@ -119,3 +119,25 @@ test('deposit keeps 32 cobblestone and always closes the chest', async () => {
   await store(bot, { item: { name: 'cobblestone', count: 51 } }, signal)
   assert.deepEqual(calls, [19, 'close'])
 })
+
+test('large shelter has 55 supported blocks and 3x3 interior', () => {
+  const cells = blueprint(origin, 2)
+  assert.equal(cells.length, 55)
+  const built = new Set()
+  for (const { pos, face } of cells) {
+    assert.ok(pos.y === 64 || built.has(pos.minus(face).toString()))
+    assert.ok(pos.y === 66 || Math.max(Math.abs(pos.x), Math.abs(pos.z)) === 2)
+    built.add(pos.toString())
+  }
+})
+
+import { plant } from './camp.js'
+test('plant in prepared soil', async () => {
+  const block = { name: 'farmland', position: origin }
+  let planted = false
+  await plant({
+    equip: async () => {}, blockAt: p => p.y === 64 ? block : { name: 'air' },
+    placeBlock: async () => { planted = true }
+  }, { block, seed: { name: 'carrot' } }, signal)
+  assert.equal(planted, true)
+})

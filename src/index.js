@@ -21,7 +21,7 @@ const { pathfinder, Movements, goals } = navigation
 for (const plugin of [pathfinder, tool.plugin, autoEat, armor]) bot.loadPlugin(plugin)
 
 const guide = follower(bot, env.SMOOTH_FOLLOW !== 'false')
-const settings = { manage: true, mine: env.AUTO_MINE === 'true', discard: env.AUTO_DISCARD === 'true',
+const settings = { large: env.HUT_SIZE === '5', manage: true, mine: env.AUTO_MINE === 'true', discard: env.AUTO_DISCARD === 'true',
   buildHome: env.AUTO_BUILD !== 'false', farm: env.AUTO_FARM === 'true' }
 const threats = new Set(['creeper', 'zombie', 'skeleton', 'witch', 'drowned',
   'husk', 'pillager', 'vindicator', 'warden', 'cave_spider', 'zombie_villager',

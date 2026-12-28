@@ -1,5 +1,9 @@
 # Catatan patch Aether Gen 2
 
+## v0.7.0 — Pondok dan kebun
+
+HUT_SIZE=5 memilih pondok 55 papan dengan ruang dalam 3×3. Ukuran 3 tetap bawaan. AUTO_FARM=true menambahkan pembuatan cangkul dan penanaman di samping air jika ada bibit. Tes memeriksa penyangga atap dan penanaman.
+
 ## v0.6.0 — Pertahanan dan gerak
 
 Bot memakai cooldown senjata dari mineflayer-pvp, mencoba serangan saat turun dari lompatan, bergerak menyamping, dan memakai perisai yang tersedia. Pertahanan jarak dekat juga berlaku saat mengikuti pemain. Sprint mengikuti jarak dan stamina. PARKOUR=true mengaktifkan lompatan Pathfinder. Tes mengecek cooldown dan pengecualian pemain serta creeper.
