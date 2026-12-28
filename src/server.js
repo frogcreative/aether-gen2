@@ -197,6 +197,7 @@ export function serverSession(bot, config, interrupt, log = console.log, termina
   async function command(line) {
     const [cmd, ...args] = line.trim().split(' ')
     const value = args.join(' ')
+    if (cmd === 'players') return info('Pemain: ' + Object.keys(bot.players).join(', '))
     if (cmd === 'menu') return show()
     if (cmd === 'pilih' && /^\d+$/.test(value)) return click(menu, Number(value))
     if (cmd === 'isi') return input(value)
@@ -212,7 +213,7 @@ export function serverSession(bot, config, interrupt, log = console.log, termina
       sign = native = undefined
       return
     }
-    info('Terminal: menu, pilih <slot>, isi <teks>, jawab <teks>, tutup, lanjut')
+    info('Terminal: players, menu, pilih <slot>, isi <teks>, jawab <teks>, tutup, lanjut')
   }
   const cli = terminal && createInterface({ input: process.stdin, output: process.stdout })
   if (cli) cli.on('line', line => void run(() => command(line)))

@@ -6,7 +6,7 @@ import { Vec3 } from 'vec3'
 import navigation from 'mineflayer-pathfinder'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const { GoalNear, GoalNearXZ, GoalFollow } = navigation.goals
+const { GoalNear, GoalFollow } = navigation.goals
 const up = new Vec3(0, 1, 0)
 const sides = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)]
 const livestock = new Set(['pig', 'sheep', 'cow'])
@@ -256,11 +256,6 @@ export async function perform(bot, job, signal) {
       return duel(bot, job, signal, visible)
     case 'eat':
       return bot.autoEat.eat({ food: job.food, equipOldItem: false })
-    case 'explore': {
-      const angle = Math.random() * Math.PI * 2
-      const p = pos().offset(Math.cos(angle) * 14, 0, Math.sin(angle) * 14)
-      return bot.pathfinder.goto(new GoalNearXZ(Math.floor(p.x), Math.floor(p.z), 3))
-    }
     case 'pickup':
       await approach(target.position, 1)
       await pause(600)

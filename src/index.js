@@ -1,3 +1,5 @@
+import { chatLine, addressed } from './incoming.js'
+import { explore, swim } from './explore.js'
 import { serverConfig, serverSession } from './server.js'
 import { ascend } from './mining.js'
 import { social, record } from './social.js'
@@ -20,7 +22,7 @@ const bot = mineflayer.createBot({
   version: authConfig.version,
   host: env.MC_HOST || 'localhost', port: Number(env.MC_PORT || 25565),
   username: env.MC_USERNAME || 'Aether', auth: env.MC_AUTH || 'offline',
-  hideErrors: true, profilesFolder: '.auth'
+  defaultChatPatterns: false, hideErrors: true, profilesFolder: '.auth'
 })
 const { pathfinder, Movements, goals } = navigation
 for (const plugin of [pathfinder, tool.plugin, autoEat, armor]) bot.loadPlugin(plugin)
@@ -36,6 +38,7 @@ let autonomous = env.AUTO_SURVIVAL !== 'false'
 let timer, order, movingTo, active, nextMeal = 0, nextAI = 0, revision = 0
 let state = 'idle'
 let nextPlan = 0
+const search = { angle: Math.random() * 2 * Math.PI, fails: 0, retry: 0 }
 const blocked = new Map()
 const session = serverSession(bot, authConfig, window => {
   if (window && active && ['store', 'withdraw', 'smelt', 'craft'].includes(active.kind)) return false
@@ -73,7 +76,10 @@ async function run(job) {
     halt()
   }, job.kind === 'smelt' ? 30000 : 18000)
   try {
-    await perform(bot, job, controller.signal)
+    if (job.kind === 'swim') await swim(bot, search, controller.signal, job.target)
+    else if (job.kind === 'explore') await explore(bot, search, controller.signal)
+    else await perform(bot, job, controller.signal)
+    if (!controller.signal.aborted) search.fails = search.retry = 0
     if (job.kind === 'deliver' && settings.task === job.task) {
       blocked.set('pickup', Date.now() + 10000)
       record(settings.memory, job.task, true)
@@ -83,7 +89,12 @@ async function run(job) {
     }
   } catch (err) {
     if (!controller.signal.aborted) {
-      console.warn(state, session.clean(err.message))
+      if (['explore', 'swim'].includes(job.kind)) {
+        search.angle += 2.4
+        const seconds = Math.min(30, 2 ** ++search.fails)
+        search.retry = Date.now() + seconds * 1000
+        if (search.fails <= 3 || search.fails % 5 === 0) console.warn(state, session.clean(err.message), 'Coba lagi dalam', seconds, 'detik.')
+      } else console.warn(state, session.clean(err.message))
       postpone()
       if (job.table) blocked.set(job.table.position.toString(), Date.now() + 30000)
     }
@@ -147,6 +158,20 @@ async function tick() {
     halt()
     return run({ kind: 'eat', food })
   }
+  if (bot.entity.isInWater && ((autonomous && bot.game.gameMode === 'survival') || order)) {
+    guide.stop()
+    if (Date.now() < search.retry) {
+      state = 'surface'
+      bot.setControlState('jump', true)
+      return
+    }
+    const destination = order?.action === 'home' ? undefined : target
+    if (order?.action === 'come' && destination && pos.distanceTo(destination.position) <= 2.4) {
+      order = undefined
+      bot.chat('Aku sudah sampai.')
+    }
+    return run({ kind: 'swim', target: destination })
+  }
   if (order?.action === 'home') {
     const point = settings.memory.point('home')
     if (!point || pos.floored().equals(point) || blocked.has('home')) {
@@ -171,7 +196,7 @@ async function tick() {
     state = priority
     return
   }
-  if (Date.now() < nextPlan) return
+  if (Date.now() < Math.max(nextPlan, search.retry)) return
   nextPlan = Date.now() + 3000
   for (const [key, until] of blocked) if (until < Date.now()) blocked.delete(key)
   const task = settings.task
@@ -213,12 +238,20 @@ async function tick() {
   return run(job)
 }
 
+bot.on('messagestr', (raw, source, original, sender) => {
+  if (!['chat', 'system'].includes(source)) return
+  const line = chatLine(raw)
+  if (!line) return
+  const known = sender && bot.uuidToUsername?.[sender]
+  if (known && known !== line[0]) return
+  bot.emit('chat', ...line)
+})
+
 bot.on('chat', async (player, message) => {
   if (session.blocked() || (authConfig.password && message.includes(authConfig.password))) return
   if (!players.has(player) || player === bot.username || !timer) return
-  const match = /^!?aether[,:]?\s+(.+)$/i.exec(message.trim())
-  if (!match) return
-  const text = match[1]
+  const text = addressed(message, bot.username)
+  if (!text) return
   const greeting = social(settings.memory, player, text)
   if (greeting) return bot.chat(greeting)
   const task = request(text, player, bot.entity?.position)
@@ -249,6 +282,7 @@ bot.on('chat', async (player, message) => {
     task.resume = settings.task?.resume ?? autonomous
     task.deadline = Date.now() + 30 * 60000
   }
+  search.fails = search.retry = 0
   settings.task = task
   autonomous = action === 'survival'
   order = ['follow', 'come', 'home'].includes(action) ? { action, player } : undefined
@@ -270,6 +304,8 @@ function reset() {
   revision++
   halt()
   blocked.clear()
+  search.fails = search.retry = 0
+  search.skip = undefined
   state = 'idle'
 }
 bot.on('login', () => console.log('Protokol Minecraft Java:', bot.version))

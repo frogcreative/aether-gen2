@@ -1,4 +1,4 @@
-# Aether Gen 2 · v1.1.1
+# Aether Gen 2 · v1.1.2
 
 [Catatan patch](changelog.md)
 
@@ -111,6 +111,7 @@ Setiap aturan berlaku sekali per koneksi. Teks harus cocok penuh, dengan perbeda
 
 | Sumber | Nilai yang dicocokkan oleh `match` | Respons |
 | --- | --- | --- |
+| `players` | Lihat username yang diterima bot, termasuk titik di awal nama Bedrock |
 | `menu` | Judul menu | Klik kiri `slot` mulai dari 0 jika `item` cocok dengan ID atau label. Slot inventaris pemain dikecualikan |
 | `anvil` | Judul anvil | `input` mengisi teks. Gunakan terminal untuk memilih hasil jika perlu |
 | `sign` | Teks awal sisi papan yang dibuka | `input` mengisi satu baris hingga 45 karakter. Gunakan terminal untuk papan kosong |
@@ -129,6 +130,7 @@ Saat menjalankan `npm start` di terminal interaktif, Aether menampilkan slot dan
 
 | Perintah | Fungsi |
 | --- | --- |
+| `players` | Lihat username yang diterima bot, termasuk titik di awal nama Bedrock |
 | `menu` | Tampilkan ulang daftar slot dan item |
 | `pilih 13` | Klik kiri slot 13 |
 | `isi Birch` | Isi anvil atau sign yang sedang aktif |
@@ -161,6 +163,8 @@ mineflayer-auto-eat untuk memilih dan memakan makanan, serta mineflayer-armor-ma
 Crafting, penempatan blok, dan tidur memakai API bawaan Mineflayer.
 
 ## Perintah chat
+
+Isi `PLAYERS` dengan nama pengirim yang tampil saat mengetik `players` di terminal bot. Misalnya untuk chat `[MEMBER] .Steve: ikuti aku aether`, gunakan `PLAYERS=.Steve` dan restart bot. Nama `.Steve` dan `Steve` berbeda. Jika daftar kosong, perintah chat tetap nonaktif. Panggilan Aether atau username bot dapat dipakai di awal atau akhir pesan. Format chat kustom bergantung pada server. Gunakan hanya pada server dengan identitas pemain yang tepercaya.
 
 | Pesan | Respons |
 | --- | --- |
