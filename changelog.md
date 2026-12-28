@@ -1,5 +1,9 @@
 # Catatan patch Aether Gen 2
 
+## v0.6.0 — Pertahanan dan gerak
+
+Bot memakai cooldown senjata dari mineflayer-pvp, mencoba serangan saat turun dari lompatan, bergerak menyamping, dan memakai perisai yang tersedia. Pertahanan jarak dekat juga berlaku saat mengikuti pemain. Sprint mengikuti jarak dan stamina. PARKOUR=true mengaktifkan lompatan Pathfinder. Tes mengecek cooldown dan pengecualian pemain serta creeper.
+
 ## v0.5.0 — Tambang dan inventaris
 
 AUTO_MINE=true mengizinkan tangga turun maksimal 128 langkah dan dua cabang enam blok per tugas besi atau berlian. Bot memeriksa bahaya, memakai obor yang dibawa dan mencoba kembali. Hotbar mengutamakan alat utuh. Permintaan dapat memakai stok peti bot. AUTO_DISCARD=true mengizinkan membuang tanah dan batuan biasa saat inventaris hampir penuh. Tes mencakup rute, bahaya dan prioritas alat.

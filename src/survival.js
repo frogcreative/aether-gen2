@@ -1,3 +1,4 @@
+import { duel } from './combat.js'
 import { organize, safeCut, tunnel } from './mining.js'
 import { handOver } from './tasks.js'
 import { build, camp, field, replant, smelt, stash, store } from './camp.js'
@@ -234,15 +235,7 @@ export async function perform(bot, job, signal) {
       if (job.kind === 'smelt') return smelt(bot, job, signal)
       return replant(bot, block, signal)
     case 'defend':
-      await bot.equip(job.weapon, 'hand')
-      check()
-      if (target.isValid && visible(bot, target) && pos().distanceTo(target.position) <= 2.9) {
-        await bot.lookAt(target.position.offset(0, target.height / 2, 0), true)
-        check()
-        if (target.isValid) bot.attack(target)
-      }
-      await pause(850)
-      return
+      return duel(bot, job, signal, visible)
     case 'eat':
       return bot.autoEat.eat({ food: job.food, equipOldItem: false })
     case 'explore': {

@@ -9,7 +9,10 @@ export function follower(bot, enabled) {
   let following, steering, previous, retryAt = 0
 
   function stop() {
-    if (steering) bot.setControlState('forward', false)
+    if (steering) {
+      bot.setControlState('forward', false)
+      if (bot.getControlState?.('sprint')) bot.setControlState('sprint', false)
+    }
     if (following) bot.pathfinder.setGoal(null)
     steering = following = previous = undefined
   }
@@ -45,7 +48,8 @@ export function follower(bot, enabled) {
         if (following) stop()
         steering = true
         previous = pos.clone()
-        m.steer(yaw).catch(() => stop())
+        bot.look(yaw, 0, false).catch(() => stop())
+        if (bot.food != null) bot.setControlState('sprint', dist > 6 && bot.food > 12)
         bot.setControlState('forward', true)
         return
       }

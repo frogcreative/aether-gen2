@@ -105,7 +105,7 @@ async function tick() {
   const target = order && bot.players[order.player]?.entity
   const priority = decide({ danger, hungry: Date.now() >= nextMeal, food, order: order?.action, visible: target })
   if (priority === 'escape') {
-    const fight = autonomous && env.AUTO_DEFEND !== 'false' && defense(bot, danger)
+    const fight = (autonomous || order?.action === 'follow') && env.AUTO_DEFEND !== 'false' && defense(bot, danger)
     if (fight && !bot.nearestEntity(e => e !== danger && threats.has(e.name) && pos.distanceTo(e.position) < 7)) {
       if (!active) {
         halt()
@@ -180,6 +180,7 @@ async function tick() {
   if (blocked.has(job.key)) job = { kind: 'explore' }
   if (job.kind === 'rest' || job.kind === 'full') {
     state = job.kind
+    if (state === 'rest' && Math.random() < 0.4) await bot.look(bot.entity.yaw + Math.random() - 0.5, Math.random() * 0.3 - 0.15)
     return
   }
   return run(job)
@@ -248,7 +249,8 @@ bot.on('spawn', () => {
   moves.canOpenDoors = false
   moves.allow1by1towers = false
   moves.scafoldingBlocks = []
-  moves.allowParkour = false
+  moves.allowParkour = env.PARKOUR === 'true'
+  moves.allowSprinting = true
   bot.pathfinder.setMovements(moves)
   bot.armorManager.equipAll().catch(err => console.warn(err.message))
   nextPlan = Date.now() + 1500

@@ -1,4 +1,4 @@
-# Aether Gen 2 · v0.5.0
+# Aether Gen 2 · v0.6.0
 
 [Catatan patch](changelog.md)
 

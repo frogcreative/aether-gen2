@@ -34,3 +34,12 @@ test('hotbar prioritizes intact pickaxe', () => {
   const tools = [36, 37].map(slot => ({ name: 'iron_pickaxe', slot, maxDurability: 250, durabilityUsed: slot === 37 ? 249 : 0 }))
   assert.equal(organize({ QUICK_BAR_START: 36 }, tools, false).item.slot, 36)
 })
+
+import { cooldown, duel } from './combat.js'
+test('weapon cooldown and excluded targets', async () => {
+  assert.ok(cooldown('iron_sword') >= 600)
+  for (const target of [{ type: 'player' }, { name: 'creeper' }]) {
+    await duel({}, { target }, signalForTest())
+  }
+})
+function signalForTest() { return new AbortController().signal }
