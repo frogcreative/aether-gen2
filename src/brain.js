@@ -23,6 +23,20 @@ export function decide({ danger, hungry, food, order, visible }) {
 
 export async function clarify(text, apiKey, model, request = fetch) {
   const options = [...Object.keys(commands).filter(k => !['survival', 'home'].includes(k)), 'unknown']
+  const action = await choose(apiKey, model, request,
+    'Classify a Minecraft player request. Return JSON {"action":"..."} with exactly one of ' + options.join(', ') +
+    '. come means approach once, follow means keep following. For unsupported or unclear requests use unknown.', text)
+  if (options.includes(action) && Object.hasOwn(commands, action)) return action
+}
+
+export async function recover(task, apiKey, model, request = fetch) {
+  const action = await choose(apiKey, model, request,
+    'A Minecraft gathering task stalled. Choose explore to keep searching, return to retry from the start, or pause to stop. Return JSON {"action":"..."}.',
+    JSON.stringify({ item: task.item, amount: task.amount, attempts: task.misses }))
+  return ['explore', 'return', 'pause'].includes(action) ? action : 'explore'
+}
+
+async function choose(apiKey, model, request, system, text) {
   const response = await request('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     signal: AbortSignal.timeout(6000),
@@ -30,14 +44,11 @@ export async function clarify(text, apiKey, model, request = fetch) {
     body: JSON.stringify({
       model, temperature: 0, max_tokens: 32,
       response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: 'Classify a Minecraft player request. Return JSON {"action":"..."} with exactly one of ' + options.join(', ') + '. come means approach once, follow means keep following. For unsupported or unclear requests use unknown.' },
-        { role: 'user', content: text }
-      ]
+      messages: [{ role: 'system', content: system }, { role: 'user', content: text }]
     })
   })
   if (!response.ok) throw new Error('Groq HTTP ' + response.status)
   const data = await response.json()
   const { action } = JSON.parse(data.choices[0].message.content)
-  if (options.includes(action) && Object.hasOwn(commands, action)) return action
+  return action
 }

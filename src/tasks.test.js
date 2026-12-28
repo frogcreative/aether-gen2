@@ -56,3 +56,35 @@ test('preferences, outcomes, isolation and erasure', () => {
   social(memory, 'Sam', 'lupakan aku')
   assert.doesNotMatch(social(memory, 'Sam', 'halo'), /Boss/)
 })
+
+import { ascend, tunnel } from './mining.js'
+import { recover } from './brain.js'
+test('return route uses intermediate points instead of an unloaded destination', () => {
+  const task = { path: route(position, 30) }
+  const bot = { entity: { position: task.path[29] } }
+  assert.deepEqual(ascend(bot, task).point, task.path[23])
+  bot.entity.position = position
+  assert.equal(ascend(bot, task), undefined)
+  assert.equal(task.finished, true)
+})
+
+test('diamond search with a stone pick prepares iron first and turns back at unsafe terrain', () => {
+  const task = { item: 'diamond' }
+  const bot = { entity: { position }, game: { minY: -64, dimension: 'overworld' },
+    food: 20, health: 20, inventory: { items: () => [{ name: 'stone_pickaxe' }] },
+    blockAt: p => ({ name: 'stone', boundingBox: 'block', position: p }) }
+  const step = tunnel(bot, task, new Map())
+  assert.equal(step.kind, 'dig')
+  assert.equal(task.path.at(-1).y, 16)
+  bot.blockAt = () => ({ name: 'lava' })
+  assert.notEqual(tunnel(bot, task, new Map()).kind, 'dig')
+})
+
+test('recovery never sends player identity or coordinates and accepts only known decisions', async () => {
+  const task = request('cari 3 besi', 'Steve', position)
+  const choice = await recover(task, 'fake', 'model', async (url, opts) => {
+    assert.doesNotMatch(opts.body, /Steve|origin/)
+    return Response.json({ choices: [{ message: { content: '{"action":"attack"}' } }] })
+  })
+  assert.equal(choice, 'explore')
+})

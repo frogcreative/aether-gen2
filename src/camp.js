@@ -172,10 +172,14 @@ export function camp(bot, options, resources) {
   const pending = memory.data.pending
   const raw = items.find(i => Object.hasOwn(outputs, i.name))
   const fuel = items.find(i => ['coal', 'charcoal'].includes(i.name)) || items.find(i => i.name.endsWith('_planks'))
-  if ((pending || raw) && !blocked.has('smelt')) {
+  const inMine = options.task?.path && !options.task.finished
+  if (!inMine && (pending || raw) && !blocked.has('smelt')) {
     if (furnace && here.distanceTo(furnace.position) <= 24) {
       if (!fuel && !pending) return wood()
       return { kind: 'smelt', block: furnace, memory, input: pending || raw.name, fuel, key: 'smelt' }
+    }
+    if (memory.point('furnace') && options.task && !blocked.has('workshop')) {
+      return { kind: 'travel', point: memory.point('furnace').offset(0, 0, 1), key: 'workshop' }
     }
     if (!memory.point('furnace')) {
       if (count('furnace')) return place('furnace')

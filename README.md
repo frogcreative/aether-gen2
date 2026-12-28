@@ -1,4 +1,4 @@
-# Aether Gen 2 · v0.8.0
+# Aether Gen 2 · v1.0.0
 
 [Catatan patch](changelog.md)
 
@@ -29,9 +29,13 @@ npm start
 | AUTO_SURVIVAL | Bawaan true. Jika false, bot menunggu perintah saat masuk |
 | AUTO_HUNT | Bawaan true. Jika false, bot tidak berburu meskipun pemain mengaktifkan survival |
 | SMOOTH_FOLLOW | Bawaan true. Pilih false untuk selalu mengikuti pemain dengan Pathfinder |
-| AUTO_DEFEND | Bawaan true. Balas serangan jarak dekat dalam mode mandiri |
+| AUTO_DEFEND | Bawaan true. Bertahan dari mob jarak dekat saat mandiri atau mengikuti pemain |
 | AUTO_BUILD | Bawaan true. Pilih false untuk menonaktifkan pembangunan pondok. Bot masih bisa memasang blok kerja |
 | AUTO_FARM | Bawaan false. Nyalakan hanya jika bot boleh memanen tanaman di sekitar |
+| AUTO_MINE | Bawaan false. Mengizinkan penggalian tangga dan cabang selama tugas besi atau berlian di Overworld |
+| AUTO_DISCARD | Bawaan false. Saat tersisa kurang dari dua slot, bot boleh membuang satu tumpukan dirt, gravel, granite, andesite atau diorite biasa |
+| PARKOUR | Bawaan false. Mengizinkan lompatan Pathfinder yang lebih berisiko |
+| HUT_SIZE | Bawaan 3. Pilih 5 untuk memakai 55 papan dengan ruang dalam 3×3 pada pembangunan baru |
 | GROQ_API_KEY, GROQ_MODEL | Opsional. Pilih model yang mendukung output JSON. Simpan kunci di .env dan jangan bagikan folder .auth |
 
 ## Perilaku mandiri
@@ -46,8 +50,8 @@ npm start
 
 - **Pondok.** Aether mencari tanah datar di Overworld dan memakai 23 papan untuk pondok 3×3 beratap dengan pintu masuk terbuka. Saat malam tanpa kasur, bot mencoba pulang jika jarak di bawah 32 blok dan makanan di atas 16 poin.
 - **Furnace.** Jika membawa daging atau bijih besi, bot mencoba membuat furnace dari delapan cobblestone. Bot memasak satu item per proses dengan batu bara, arang, atau papan. Jika lapar, Aether tetap bisa makan daging mentah yang aman.
-- **Bijih.** Bot mencari bijih besi terlihat dalam 16 blok. Dengan tiga ingot besi dan dua stik, bot bisa membuat beliung besi lalu menambang bijih berlian terlihat. Bot belum menggali terowongan untuk mencari bijih.
-- **Kebun.** Saat stok makanan menipis dan tersedia benih, bot dapat memanen dan mencoba menanam ulang gandum, wortel, atau kentang matang di lahan yang sudah ada. Perintah berhenti atau bahaya bisa memutus proses sebelum penanaman ulang.
+- **Bijih.** Bot mencari bijih besi terlihat dalam 16 blok. Dengan tiga ingot besi dan dua stik, bot bisa membuat beliung besi lalu menambang bijih berlian terlihat. Lihat opsi terowongan di bawah.
+- **Kebun.** Saat stok makanan menipis dan tersedia benih, bot dapat memanen dan mencoba menanam ulang gandum, wortel, atau kentang matang di lahan yang sudah ada. Bot juga bisa membuat cangkul dan mengolah lahan di samping air. Perintah berhenti atau bahaya bisa memutus proses sebelum penanaman ulang.
 - **Peti.** Di sekitar pondok, bot bisa membuat peti untuk menitipkan tanah, kerikil, batuan tertentu, kulit, dan kelebihan cobblestone. Bot masih butuh ruang inventaris untuk crafting.
 
 Bot menyimpan posisi pondok, lokasi pembangunan, furnace, peti, proses peleburan, dan lokasi gagal terakhir di `.aether/` per alamat server, port, nama bot, dan dimensi. Bot hanya membuka peti dan furnace pada posisi yang dicatat saat memasang blok tersebut. Jika dunia direset pada alamat yang sama, pindahkan folder memori lama sebelum menjalankan bot karena koordinat dapat dipakai ulang.
@@ -62,6 +66,14 @@ Crafting, penempatan blok, dan tidur memakai API bawaan Mineflayer.
 
 | Pesan | Respons |
 | --- | --- |
+| Aether cariin gw 10 iron | Cari sepuluh ingot besi dan antar |
+| Aether cari 2 berlian | Cari dua berlian |
+| Aether ambil 32 batu | Cari 32 cobblestone |
+| Aether panggil aku Asep | Simpan nama panggilan untuk sapaan |
+| Aether gaya formal | Ubah sapaan. Gunakan gaya santai untuk kembali |
+| Aether halo | Sapa bot |
+| Aether riwayat | Tampilkan jumlah tugas dan hasil terakhir di chat publik |
+| Aether lupakan aku | Hapus profil lokal di dimensi ini |
 | Aether survival | Mulai atau lanjutkan kerja mandiri |
 | Aether pulang | Kembali ke pondok yang sudah selesai lalu menunggu |
 | Aether ikut aku | Jeda kerja mandiri dan ikuti pengirim |
@@ -72,7 +84,20 @@ Crafting, penempatan blok, dan tidur memakai API bawaan Mineflayer.
 | Aether bantuan | Tampilkan opsi |
 
 Balasan terlihat di chat publik. Perintah gerak terbaru menggantikan perintah sebelumnya.
-Hanya teks setelah sapaan Aether dari pemain yang diizinkan dan gagal dikenali lokal yang dikirim ke Groq.
+
+## Tugas pengumpulan
+
+Satu tugas aktif per bot, sebanyak 1–64 item. Perintah gerak atau tugas baru membatalkan tugas lama.
+Bot memeriksa inventaris dan peti yang tercatat, lalu mencari bahan dan membuat alat. Jika bahan cukup, bot mencoba kembali dan menjatuhkan item di dekat peminta. Pemain lain bisa mengambilnya. Status selesai berarti barang dijatuhkan. Jika pemain hilang dari jangkauan, bot mencoba kembali ke titik awal tugas. Batas tugas 30 menit dan bot bisa menyerah lebih awal setelah berulang kali buntu. Kematian atau putus koneksi membatalkan tugas.
+
+**Uji AUTO_MINE di salinan dunia sendiri.** Bot memeriksa blok sekitar, tetapi lava, runtuhan, dan kehilangan barang tetap mungkin. Pencarian dimulai dari posisi bot, turun ke arah +X hingga 128 langkah per rute, lalu mencoba dua cabang sepanjang enam blok. Bot mencoba memasang obor yang tersedia setiap tujuh langkah. Bawa makanan, bahan bakar, kayu, dan alat cadangan. Rute bisa berakhir tanpa menemukan bijih.
+
+Hotbar mengutamakan pedang, beliung dan kapak di tiga slot pertama. Bot mencoba memakai beliung cadangan bila daya tahan tinggal lima atau kurang. Pertahanan menggunakan perhitungan cooldown dari mineflayer-pvp. Bot mencoba serangan saat melompat, langkah samping dan perisai jika tersedia. Tidak ada jaminan serangan kritis.
+
+## Groq dan privasi
+
+Jika kunci diisi, bot mengirim teks perintah yang tidak dikenali setelah sapaan dari pemain yang diizinkan ke Groq. Tugas yang buntu juga bisa meminta satu saran terbatas untuk melanjutkan, kembali, atau berhenti. Permintaan pemulihan hanya berisi jenis item, jumlah, dan jumlah percobaan. Preferensi serta ringkasan hasil tugas disimpan dalam folder lokal `.aether/`.
+
 Maksimal satu permintaan per 10 detik dengan batas waktu 6 detik. Groq tidak bisa mengaktifkan mode
 survival, mengirim perintah server, atau menjalankan kode. Jika layanan gagal, bot menampilkan bantuan.
 

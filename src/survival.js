@@ -1,5 +1,5 @@
 import { duel } from './combat.js'
-import { organize, safeCut, tunnel } from './mining.js'
+import { ascend, organize, safeCut, tunnel } from './mining.js'
 import { handOver } from './tasks.js'
 import { build, camp, plant, field, replant, smelt, stash, store } from './camp.js'
 import { Vec3 } from 'vec3'
@@ -42,7 +42,20 @@ export function plan(bot, blocked, hunt, options = {}) {
     const job = organize(bot, items, options.discard)
     if (job) return job
   }
-  const loot = bot.nearestEntity(e => e.name === 'item' && near(e, 6) && useful(e.getDroppedItem()?.name))
+  const loot = !blocked.has('pickup') && bot.nearestEntity(e => e.name === 'item' && near(e, 6) && useful(e.getDroppedItem()?.name))
+  const task = options.task
+  if (task?.finished && task.preparingIron && has(/^(iron|diamond|netherite)_pickaxe$/)) {
+    Object.assign(task, { finished: false, returning: false, path: null, preparingIron: false })
+  }
+  if (task?.path && !task.finished) {
+    const raw = count('raw_iron') + count('iron_ore') + count('deepslate_iron_ore') + count('iron_ingot')
+    const enough = task.item === 'iron_ingot' ? raw >= task.amount : !has(/^(iron|diamond|netherite)_pickaxe$/) && raw >= 3
+    if ((!loot || !bot.inventory.emptySlotCount()) && (task.returning || enough || bot.food <= 10 || bot.health < 12 || !bot.inventory.emptySlotCount())) {
+      task.returning = true
+      const job = ascend(bot, task)
+      if (job) return job
+    }
+  }
   if (!bot.inventory.emptySlotCount()) {
     const job = options.memory && !blocked.has('store') && stash(bot, options.memory, items)
     return job || { kind: 'full' }
@@ -137,6 +150,9 @@ export function plan(bot, blocked, hunt, options = {}) {
   if (options.task?.item === 'cobblestone' && pick) {
     const stone = rock()
     return stone ? dig(stone) : explore
+  }
+  if (!needed && options.mine && task && !count('torch') && (count('coal') || count('charcoal')) && count('stick')) {
+    return craft('torch')
   }
   if (!needed) {
     if (options.memory) {
@@ -272,6 +288,12 @@ export async function perform(bot, job, signal) {
         throw new Error('Blok tidak aman atau terhalang')
       }
       await bot.tool.equipForBlock(current, { requireHarvest: true })
+      check()
+      if (bot.heldItem?.maxDurability - bot.heldItem?.durabilityUsed <= 5) {
+        const spare = bot.inventory.items().find(i => i.name.endsWith('_pickaxe') &&
+          i.maxDurability - i.durabilityUsed > 5 && current.canHarvest(i.type))
+        if (spare) await bot.equip(spare, 'hand')
+      }
       check()
       if ((job.mining || current.name.endsWith('_ore')) && !safeCut(bot, current.position)) throw new Error('Galian berisiko')
       await bot.dig(current, true, 'raycast')

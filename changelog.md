@@ -1,22 +1,28 @@
 # Catatan patch Aether Gen 2
 
-## v0.8.0 — Kepribadian dan memori pemain
+## v1.0.0 — Integrasi survival dan pemulihan tugas
+
+Setelah tugas selesai atau buntu, Aether kembali ke mode sebelumnya. Bot membatasi tugas hingga 30 menit, mencoba naik dari tambang lewat beberapa titik, menyiapkan besi sebelum pencarian berlian, membuat obor jika ada bahan, dan mencoba mengganti beliung aus. Groq opsional dapat memberi satu saran pemulihan per tugas tanpa menerima nama atau koordinat pemain dari data pemulihan.
+
+30 tes lokal lulus, termasuk simulasi pesanan 10 besi dan pemeriksaan jumlah barang. Simulasi protokol lokal lulus untuk spawn, makan, menebang, berhenti, dan lanjut. Survival jangka panjang, pertarungan, dan penggalian di server vanilla belum diuji. Jalankan `npm ci` setelah memperbarui kode. Lihat README untuk opsi yang perlu diaktifkan.
+
+## [v0.8.0](https://github.com/frogcreative/aether-gen2/commit/f30d2d8d68c12b2c26d84b456b5137a2ae442cd8) — Kepribadian dan memori pemain
 
 Aether mengenali sapaan, nama panggilan dan gaya formal atau santai. Riwayat menyimpan jumlah tugas dan hasil terakhir per pemain tanpa transkrip. Gunakan `Aether lupakan aku` untuk menghapus profil. Tes mencakup pemisahan profil dan penghapusan.
 
-## v0.7.0 — Pondok dan kebun
+## [v0.7.0](https://github.com/frogcreative/aether-gen2/commit/c2de3831c9e0d3da2ef8bc3f16ad8d89216eb1a5) — Pondok dan kebun
 
 HUT_SIZE=5 memilih pondok 55 papan dengan ruang dalam 3×3. Ukuran 3 tetap bawaan. AUTO_FARM=true menambahkan pembuatan cangkul dan penanaman di samping air jika ada bibit. Tes memeriksa penyangga atap dan penanaman.
 
-## v0.6.0 — Pertahanan dan gerak
+## [v0.6.0](https://github.com/frogcreative/aether-gen2/commit/7b1f642c1922db9d1a34d2c9fb12bdf1a7190c89) — Pertahanan dan gerak
 
 Bot memakai cooldown senjata dari mineflayer-pvp, mencoba serangan saat turun dari lompatan, bergerak menyamping, dan memakai perisai yang tersedia. Pertahanan jarak dekat juga berlaku saat mengikuti pemain. Sprint mengikuti jarak dan stamina. PARKOUR=true mengaktifkan lompatan Pathfinder. Tes mengecek cooldown dan pengecualian pemain serta creeper.
 
-## v0.5.0 — Tambang dan inventaris
+## [v0.5.0](https://github.com/frogcreative/aether-gen2/commit/0853977a7c0476f8c5ce948f2e8cd55bee81449d) — Tambang dan inventaris
 
 AUTO_MINE=true mengizinkan tangga turun maksimal 128 langkah dan dua cabang enam blok per tugas besi atau berlian. Bot memeriksa bahaya, memakai obor yang dibawa dan mencoba kembali. Hotbar mengutamakan alat utuh. Permintaan dapat memakai stok peti bot. AUTO_DISCARD=true mengizinkan membuang tanah dan batuan biasa saat inventaris hampir penuh. Tes mencakup rute, bahaya dan prioritas alat.
 
-## v0.4.0 — Perencana tugas pemain
+## [v0.4.0](https://github.com/frogcreative/aether-gen2/commit/0df22ea78a902fa3bb972de8cd276f6fbe08bb06) — Perencana tugas pemain
 
 Perintah seperti `Aether cariin gw 10 iron` menerima 1–64 ingot besi, berlian, atau cobblestone. Bot menyiapkan alat, mencari bahan, lalu menjatuhkannya di dekat peminta. Pencarian dibatasi jika berulang kali buntu. Tes memeriksa jumlah dan identitas penerima.
 

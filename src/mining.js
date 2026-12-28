@@ -29,13 +29,15 @@ export function tunnel(bot, task, blocked) {
   if (task.finished || bot.game.dimension !== 'overworld') return
   if (!task.path) {
     const bottom = (bot.game.minY ?? 0) + 6
-    const level = task.item === 'diamond' ? bottom : Math.max(bottom, 16)
+    task.preparingIron = task.item === 'diamond' &&
+      !bot.inventory.items().some(i => /^(iron|diamond|netherite)_pickaxe$/.test(i.name))
+    const level = task.item === 'diamond' && !task.preparingIron ? bottom : Math.max(bottom, 16)
     task.path = route(feet, Math.max(0, Math.min(128, feet.y - level)))
     task.step = 1
   }
   const back = () => {
-    task.finished = true
-    return { kind: 'travel', point: task.path[0], key: 'ascent' }
+    task.returning = true
+    return ascend(bot, task) || { kind: 'explore' }
   }
   if (blocked.has('tunnel') || bot.food <= 10 || bot.health < 12) return back()
   while (task.path[task.step]?.equals(feet)) task.step++
@@ -70,8 +72,23 @@ export function organize(bot, items, discard) {
     const tools = items.filter(i => i.name.endsWith(suffix))
     const rank = i => (i.maxDurability - i.durabilityUsed <= 5 ? -10 : 0) +
       ['wooden', 'golden', 'stone', 'iron', 'diamond', 'netherite'].indexOf(i.name.split('_')[0])
-    const best = tools.sort((a, b) => rank(b) - rank(a))[0]
     const slot = bot.QUICK_BAR_START + offset
+    const best = tools.sort((a, b) => rank(b) - rank(a) || Number(b.slot === slot) - Number(a.slot === slot))[0]
     if (best && best.slot !== slot) return { kind: 'hotbar', slot, item: best, key: 'inventory' }
   }
+}
+
+// Revisit short sections of the known shaft so even a deep mine fits in loaded chunks.
+export function ascend(bot, task) {
+  const feet = bot.entity.position.floored()
+  const path = task.path
+  if (!path || task.finished) return
+  if (feet.equals(path[0])) {
+    task.finished = true
+    return
+  }
+  const shaft = path.filter(p => p.z === path[0].z)
+  const nearest = shaft.reduce((a, b) => feet.distanceTo(a) <= feet.distanceTo(b) ? a : b)
+  const point = shaft[Math.max(0, shaft.indexOf(nearest) - 6)]
+  return { kind: 'travel', point, key: 'ascent' }
 }

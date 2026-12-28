@@ -177,3 +177,27 @@ test('complete a 23-block hut then remember it and return at night', () => {
   bot.time.timeOfDay = 14000
   assert.deepEqual(next().point, memory.point('home'))
 })
+
+import { request, delivery } from './tasks.js'
+test('10 iron request reserves ingots instead of crafting an upgrade, and delivers exactly ten', async () => {
+  const { bot, bag, add, next, memory } = campFixture()
+  const task = request('cariin gw 10 iron', 'Steve', bot.entity.position)
+  const point = new Vec3(0, 64, -1)
+  bot.players = { Steve: { entity: { position: bot.entity.position, isValid: true } } }
+  bot.lookAt = async () => {}
+  bot.toss = (id, meta, n) => { assert.equal(n, 10); bag.iron_ingot -= n }
+  add('furnace', point)
+  add('iron_ore', new Vec3(2, 64, 0))
+  bot.canSeeBlock = () => true
+  memory.save({ furnace: point.toArray() })
+  Object.assign(bag, { coal: 12, iron_ingot: 0, raw_iron: 0, stick: 3 })
+  for (let i = 0; i < 10; i++) {
+    assert.equal(next({ task }).block.name, 'iron_ore')
+    bag.raw_iron++
+    assert.equal(next({ task }).kind, 'smelt')
+    bag.raw_iron--
+    bag.iron_ingot++
+  }
+  await perform(bot, delivery(bot, task), new AbortController().signal)
+  assert.equal(bag.iron_ingot, 0)
+})

@@ -1,8 +1,9 @@
+import { ascend } from './mining.js'
 import { social, record } from './social.js'
 import { request, delivery } from './tasks.js'
 import mineflayer from 'mineflayer'
 import navigation from 'mineflayer-pathfinder'
-import { parse, clarify, decide } from './brain.js'
+import { parse, clarify, decide, recover } from './brain.js'
 import tool from 'mineflayer-tool'
 import armor from 'mineflayer-armor-manager'
 import { loader as autoEat } from 'mineflayer-auto-eat'
@@ -64,9 +65,10 @@ async function run(job) {
   try {
     await perform(bot, job, controller.signal)
     if (job.kind === 'deliver' && settings.task === job.task) {
+      blocked.set('pickup', Date.now() + 10000)
       record(settings.memory, job.task, true)
       settings.task = undefined
-      autonomous = false
+      autonomous = job.task.resume
       bot.chat('Sudah kujatuhkan ' + job.task.amount + ' ' + job.task.item + ' di dekat ' + job.task.player)
     }
   } catch (err) {
@@ -162,24 +164,35 @@ async function tick() {
   nextPlan = Date.now() + 3000
   for (const [key, until] of blocked) if (until < Date.now()) blocked.delete(key)
   const task = settings.task
+  function abandon() {
+    record(settings.memory, task, false)
+    settings.task = undefined
+    autonomous = task.resume
+    state = 'idle'
+    bot.chat('Pencarian terhenti. Belum menemukan jalur atau bahan yang aman.')
+  }
+  if (task && Date.now() > task.deadline) return abandon()
   let ready = task && delivery(bot, task)
   if (ready && task.path && !task.finished) {
-    if (pos.floored().equals(task.path[0])) task.finished = true
-    else ready = { kind: 'travel', point: task.path[0], key: 'ascent' }
+    ready = ascend(bot, task) || ready
   }
   if (ready && blocked.has(ready.key)) { state = 'wait'; return }
   let job = ready || plan(bot, blocked, hunt, settings)
   if (task && !ready) {
     task.misses = job.kind === 'explore' || blocked.has(job.key) ? task.misses + 1 : 0
-    if (task.misses >= 8) {
-      record(settings.memory, task, false)
-      settings.task = undefined
-      autonomous = false
-      state = 'idle'
-      bot.chat('Pencarian terhenti. Belum menemukan jalur atau bahan yang aman.')
-      return
+    if (task.misses === 4 && !task.advised && env.GROQ_API_KEY && Date.now() >= nextAI) {
+      task.advised = true
+      nextAI = Date.now() + 10000
+      nextPlan = Date.now() + 6500
+      const choice = await recover(task, env.GROQ_API_KEY, env.GROQ_MODEL || 'llama-3.1-8b-instant')
+        .catch(() => 'explore')
+      if (settings.task !== task || active || !timer || state === 'escape' || state === 'surface') return
+      if (choice === 'return') job = { kind: 'travel', point: task.origin, key: 'return' }
+      if (choice === 'pause') task.misses = 8
     }
+    if (task.misses >= 8) return abandon()
   }
+  if (job.key === 'ascent' && blocked.has(job.key)) { state = 'wait'; return }
   if (blocked.has(job.key)) job = { kind: 'explore' }
   if (job.kind === 'rest' || job.kind === 'full') {
     state = job.kind
@@ -215,11 +228,15 @@ bot.on('chat', async (player, message) => {
   }
   if (action === 'home' && !settings.memory.point('home')) return bot.chat('Belum ada pondok.')
   if (!['stop', 'follow', 'come', 'survival', 'home'].includes(action)) {
-    return bot.chat('Coba: Aether survival / pulang / ikut aku / sini / stop / status / tas')
+    return bot.chat('Coba: Aether cari 10 besi / riwayat / survival / pulang / ikut aku / sini / stop / status / tas')
   }
   revision++
   halt()
   if (bot.isSleeping) bot.wake().catch(err => console.warn(err.message))
+  if (task) {
+    task.resume = settings.task?.resume ?? autonomous
+    task.deadline = Date.now() + 30 * 60000
+  }
   settings.task = task
   autonomous = action === 'survival'
   order = ['follow', 'come', 'home'].includes(action) ? { action, player } : undefined
@@ -236,6 +253,7 @@ bot.on('chat', async (player, message) => {
 
 function reset() {
   clearInterval(timer)
+  if (settings.task) autonomous = settings.task.resume
   timer = order = settings.task = undefined
   revision++
   halt()
