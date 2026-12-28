@@ -1,4 +1,4 @@
-# Aether Gen 2 · v1.0.0
+# Aether Gen 2 · v1.1.0
 
 [Catatan patch](changelog.md)
 
@@ -37,6 +37,57 @@ npm start
 | PARKOUR | Bawaan false. Mengizinkan lompatan Pathfinder yang lebih berisiko |
 | HUT_SIZE | Bawaan 3. Pilih 5 untuk memakai 55 papan dengan ruang dalam 3×3 pada pembangunan baru |
 | GROQ_API_KEY, GROQ_MODEL | Opsional. Pilih model yang mendukung output JSON. Simpan kunci di .env dan jangan bagikan folder .auth |
+
+## Login plugin server dan dialog
+
+`MC_AUTH` mengatur koneksi Minecraft. Jika server memakai plugin seperti AuthMe, tambahkan sandi **khusus akun bot di server tersebut** ke `.env` lokal. Jangan memakai sandi Microsoft, membagikan `.env`, atau menaruh sandi di aturan dialog. Server bisa mencatat perintah dan koneksi offline bisa tidak terenkripsi.
+
+```dotenv
+SERVER_PASSWORD=
+SERVER_REGISTER=true
+SERVER_AUTH_SUCCESS=
+SERVER_DIALOGS='[]'
+```
+
+- Isi `SERVER_PASSWORD` dengan 1–44 karakter ASCII tanpa spasi untuk mengaktifkan fitur. Gunakan tanda kutip jika sandi berisi `#`. Kosongkan untuk server tanpa autentikasi tambahan.
+- Aether menunggu petunjuk server yang memuat `/register` atau `/login`. Bot mengirim `/register <pw> <pw>` atau `/login <pw>` sesuai petunjuk, masing-masing paling banyak sekali per koneksi. `SERVER_REGISTER=false` menonaktifkan pendaftaran baru.
+- Bot mengabaikan chat pemain untuk autentikasi. Beberapa server lama mengirim petunjuk sebagai chat biasa sehingga tidak terdeteksi. Aether menunda survival sampai melihat pesan sukses seperti `Login berhasil!` atau `Successfully logged in!`. Jika server punya format lain, isi `SERVER_AUTH_SUCCESS` dengan teks sukses lengkap tanpa kode warna. Jika sandi ditolak, periksa konfigurasi lalu sambungkan ulang.
+- Untuk server baru, mulai dengan aturan kosong dan lihat terminal. Sesuaikan judul, item, slot, dan teks dengan server. Saat mengganti server, ganti juga sandi dan aturan.
+
+Contoh satu baris di `.env` untuk GUI dan permintaan bahasa berikutnya:
+
+```dotenv
+SERVER_DIALOGS='[{"source":"menu","match":"Pilih Mode","slot":13,"item":"grass_block"},{"source":"system","match":"Pilih bahasa","reply":"/lang id"}]'
+```
+
+Setiap aturan berlaku sekali per koneksi. Teks harus cocok penuh, dengan perbedaan kapitalisasi, warna, dan spasi diabaikan.
+
+| Sumber | Nilai yang dicocokkan oleh `match` | Respons |
+| --- | --- | --- |
+| `menu` | Judul menu | Klik kiri `slot` mulai dari 0 jika `item` cocok dengan ID atau label. Slot inventaris pemain dikecualikan |
+| `anvil` | Judul anvil | `input` mengisi teks. Gunakan terminal untuk memilih hasil jika perlu |
+| `sign` | Teks awal sisi papan yang dibuka | `input` mengisi satu baris hingga 45 karakter. Gunakan terminal untuk papan kosong |
+| `system`, `game_info`, `title`, `subtitle` | Pesan sistem, action bar, judul, atau subjudul | `reply` mengirim teks atau perintah server |
+| `dialog` | Judul dialog Java yang tersedia atau label ID di terminal | `reply` mengirim teks atau perintah yang didukung server. Tombol khusus dan formulir native kompleks belum didukung |
+
+Contoh isian otomatis:
+
+```dotenv
+SERVER_DIALOGS='[{"source":"anvil","match":"Nama profil","input":"Aether"},{"source":"sign","match":"Nama tim","input":"Birch"}]'
+```
+
+### Kontrol terminal lokal
+
+Saat menjalankan `npm start` di terminal interaktif, Aether menampilkan slot dan menunda pekerjaan jika menemukan GUI yang memerlukan keputusan. Gunakan perintah berikut di terminal, bukan di chat Minecraft.
+
+| Perintah | Fungsi |
+| --- | --- |
+| `menu` | Tampilkan ulang daftar slot dan item |
+| `pilih 13` | Klik kiri slot 13 |
+| `isi Birch` | Isi anvil atau sign yang sedang aktif |
+| `jawab /lang id` | Kirim perintah atau teks, yang bisa terlihat publik. Jangan masukkan sandi di sini |
+| `tutup` | Tutup menu inventaris |
+| `lanjut` | Lepas jeda lokal jika autentikasi atau dialog sudah selesai. Perintah ini tidak melakukan login dan tidak menutup menu inventaris |
 
 ## Perilaku mandiri
 
@@ -104,7 +155,7 @@ survival, mengirim perintah server, atau menjalankan kode. Jika layanan gagal, b
 ## Pengujian dan batasan
 
 - `npm test` menguji keputusan, pembatalan tugas, dan simulasi crafting memakai resep Minecraft Java 1.16.5 dan 1.21.4.
-- `npm run smoke` menjalankan server protokol simulasi di 127.0.0.1 port 25587. Tes memeriksa urutan spawn, makan, mulai menggali oak, berhenti, menunggu, dan lanjut.
+- `npm run smoke` menjalankan server protokol simulasi di 127.0.0.1 port 25587. Tes memeriksa urutan spawn, pendaftaran, login, klik menu, makan, mulai menggali oak, berhenti, menunggu, dan lanjut.
 
 Simulasi belum mencakup permainan penuh di server vanilla. Bot dapat gagal bertahan jika tidak ada sumber makanan,
 terjebak medan, atau dikepung monster. Pondok memiliki bukaan tanpa pintu dan tidak menjamin perlindungan dari mob.

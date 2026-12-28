@@ -1,3 +1,4 @@
+import { serverConfig, serverSession } from './server.js'
 import { ascend } from './mining.js'
 import { social, record } from './social.js'
 import { request, delivery } from './tasks.js'
@@ -12,12 +13,13 @@ import { memoryFor } from './memory.js'
 import { defense, meals, plan, perform } from './survival.js'
 
 const env = process.env
+const authConfig = serverConfig(env)
 const players = new Set(env.PLAYERS?.split(',').map(name => name.trim()).filter(Boolean))
 if (!players.size) console.warn('PLAYERS kosong, perintah chat dinonaktifkan.')
 const bot = mineflayer.createBot({
   host: env.MC_HOST || 'localhost', port: Number(env.MC_PORT || 25565),
   username: env.MC_USERNAME || 'Aether', auth: env.MC_AUTH || 'offline',
-  profilesFolder: '.auth'
+  hideErrors: true, profilesFolder: '.auth'
 })
 const { pathfinder, Movements, goals } = navigation
 for (const plugin of [pathfinder, tool.plugin, autoEat, armor]) bot.loadPlugin(plugin)
@@ -34,6 +36,12 @@ let timer, order, movingTo, active, nextMeal = 0, nextAI = 0, revision = 0
 let state = 'idle'
 let nextPlan = 0
 const blocked = new Map()
+const session = serverSession(bot, authConfig, window => {
+  if (window && active && ['store', 'withdraw', 'smelt', 'craft'].includes(active.kind)) return false
+  revision++
+  halt()
+})
+const warn = err => console.warn(session.clean(err.message))
 
 function halt() {
   guide.stop()
@@ -48,6 +56,7 @@ function halt() {
 
 async function run(job) {
   const controller = new AbortController()
+  controller.kind = job.kind
   active = controller
   state = [job.kind, job.name || job.block?.name || job.target?.name].filter(Boolean).join(' ')
   function postpone() {
@@ -73,7 +82,7 @@ async function run(job) {
     }
   } catch (err) {
     if (!controller.signal.aborted) {
-      console.warn(state, err.message)
+      console.warn(state, session.clean(err.message))
       postpone()
       if (job.table) blocked.set(job.table.position.toString(), Date.now() + 30000)
     }
@@ -87,6 +96,7 @@ async function run(job) {
 }
 
 async function tick() {
+  if (session.blocked()) return
   if (!bot.entity || bot.health <= 0 || !bot.blockAt(bot.entity.position)) return
   if (bot.isSleeping) {
     state = 'sleep'
@@ -186,7 +196,7 @@ async function tick() {
       nextPlan = Date.now() + 6500
       const choice = await recover(task, env.GROQ_API_KEY, env.GROQ_MODEL || 'llama-3.1-8b-instant')
         .catch(() => 'explore')
-      if (settings.task !== task || active || !timer || state === 'escape' || state === 'surface') return
+      if (session.blocked() || settings.task !== task || active || !timer || state === 'escape' || state === 'surface') return
       if (choice === 'return') job = { kind: 'travel', point: task.origin, key: 'return' }
       if (choice === 'pause') task.misses = 8
     }
@@ -203,6 +213,7 @@ async function tick() {
 }
 
 bot.on('chat', async (player, message) => {
+  if (session.blocked() || (authConfig.password && message.includes(authConfig.password))) return
   if (!players.has(player) || player === bot.username || !timer) return
   const match = /^!?aether[,:]?\s+(.+)$/i.exec(message.trim())
   if (!match) return
@@ -217,7 +228,7 @@ bot.on('chat', async (player, message) => {
     try {
       action = await clarify(text, env.GROQ_API_KEY, env.GROQ_MODEL || 'llama-3.1-8b-instant')
     } catch (err) {
-      console.warn('Groq:', err.message)
+      warn(err)
     }
     if (current !== revision || !timer) return
   }
@@ -232,7 +243,7 @@ bot.on('chat', async (player, message) => {
   }
   revision++
   halt()
-  if (bot.isSleeping) bot.wake().catch(err => console.warn(err.message))
+  if (bot.isSleeping) bot.wake().catch(warn)
   if (task) {
     task.resume = settings.task?.resume ?? autonomous
     task.deadline = Date.now() + 30 * 60000
@@ -275,12 +286,12 @@ bot.on('spawn', () => {
   moves.allowParkour = env.PARKOUR === 'true'
   moves.allowSprinting = true
   bot.pathfinder.setMovements(moves)
-  bot.armorManager.equipAll().catch(err => console.warn(err.message))
+  bot.armorManager.equipAll().catch(warn)
   nextPlan = Date.now() + 1500
-  timer = setInterval(() => tick().catch(err => console.warn(err.message)), 500)
-  console.log('Aether siap.')
+  timer = setInterval(() => tick().catch(warn), 500)
+  console.log(session.blocked() ? 'Menunggu autentikasi atau dialog server.' : 'Aether siap.')
 })
 bot.on('death', reset)
 bot.on('end', reset)
-bot.on('error', err => console.error(err.message))
-bot.on('kicked', reason => console.warn('Kicked', reason))
+bot.on('error', warn)
+bot.on('kicked', reason => console.warn('Kicked', authConfig.password ? '(alasan disembunyikan)' : reason))

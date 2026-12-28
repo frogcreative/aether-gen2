@@ -26,12 +26,39 @@ server.on('playerJoin', client => {
     bitMap: chunk.getMask(), chunkData: chunk.dump(), blockEntities: []
   })
   client.write('position', { x: 8.5, y: 101, z: 8.5, yaw: 0, pitch: 0, flags: 0, teleportId: 1 })
-  client.write('set_slot', {
-    windowId: 0, slot: 36, item: { present: true, itemId: data.itemsByName.bread.id, itemCount: 1 }
+  const system = text => client.write('chat', {
+    message: JSON.stringify({ text }), position: 1, sender: '00000000-0000-0000-0000-000000000000'
   })
   client.write('update_health', { health: 20, food: 14, foodSaturation: 4 })
+  let registered = false
+  let selected = false
   let ate = false
+  client.on('chat', ({ message }) => {
+    if (message === '/register localTest localTest') {
+      registered = true
+      system('Please /login <password>')
+    } else if (message === '/login localTest') {
+      assert.ok(registered)
+      system('Login berhasil!')
+      client.write('open_window', { windowId: 1, inventoryType: 2, windowTitle: JSON.stringify({ text: 'Pilih Mode' }) })
+      const items = Array.from({ length: 63 }, () => ({ present: false }))
+      items[13] = { present: true, itemId: data.itemsByName.grass_block.id, itemCount: 1 }
+      client.write('window_items', { windowId: 1, items })
+    }
+  })
+  client.on('window_click', packet => {
+    assert.equal(packet.windowId, 1)
+    assert.equal(packet.slot, 13)
+    selected = true
+    client.write('transaction', { windowId: 1, action: packet.action, accepted: true })
+    client.write('close_window', { windowId: 1 })
+    client.write('set_slot', {
+      windowId: 0, slot: 36, item: { present: true, itemId: data.itemsByName.bread.id, itemCount: 1 }
+    })
+  })
+  system('Silakan /register <pw> <pw>')
   client.on('use_item', () => {
+    assert.ok(selected)
     ate = true
     client.write('entity_status', { entityId: client.id, entityStatus: 9 })
     client.write('update_health', { health: 20, food: 19, foodSaturation: 4 })
@@ -59,13 +86,15 @@ server.on('playerJoin', client => {
     }
     if (sequence.length === 3) {
       assert.deepEqual(sequence, [0, 1, 0])
-      console.log('OK: spawn, eat, mine oak, stop, stay paused, resume')
+      console.log('OK: spawn, register, login, menu, eat, mine oak, stop, stay paused, resume')
       process.exit(0)
     }
   })
 })
 server.on('listening', async () => {
   Object.assign(process.env, {
+    SERVER_PASSWORD: 'localTest', SERVER_REGISTER: 'true', SERVER_AUTH_SUCCESS: '',
+    SERVER_DIALOGS: JSON.stringify([{ source: 'menu', match: 'Pilih Mode', item: 'grass_block', slot: 13 }]),
     PLAYERS: 'Steve', MC_HOST: host, MC_PORT: String(port), MC_AUTH: 'offline',
     MC_USERNAME: 'Aether', AUTO_SURVIVAL: 'true', GROQ_API_KEY: ''
   })

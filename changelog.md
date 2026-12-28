@@ -1,5 +1,11 @@
 # Catatan patch Aether Gen 2
 
+## v1.1.0 — Login server dan pilihan GUI
+
+Tambahkan SERVER_PASSWORD di .env lokal untuk mengaktifkan /register dan /login berdasarkan petunjuk server. Bot menunggu konfirmasi sebelum kembali bekerja. SERVER_DIALOGS mengatur klik slot, isian anvil atau sign, serta balasan pesan sistem, judul, dan dialog Java berbasis perintah. Gunakan menu, pilih, isi, jawab, tutup, atau lanjut di terminal untuk menangani pilihan manual. Formulir native kompleks belum didukung.
+
+37 tes lokal lulus. Simulasi protokol Java 1.16.5 berhasil menjalankan pendaftaran, login, klik menu dan melanjutkan survival. Lihat [panduan konfigurasi](README.md#login-plugin-server-dan-dialog) untuk contoh aturan.
+
 ## v1.0.0 — Integrasi survival dan pemulihan tugas
 
 Setelah tugas selesai atau buntu, Aether kembali ke mode sebelumnya. Bot membatasi tugas hingga 30 menit, mencoba naik dari tambang lewat beberapa titik, menyiapkan besi sebelum pencarian berlian, membuat obor jika ada bahan, dan mencoba mengganti beliung aus. Groq opsional dapat memberi satu saran pemulihan per tugas tanpa menerima nama atau koordinat pemain dari data pemulihan.
