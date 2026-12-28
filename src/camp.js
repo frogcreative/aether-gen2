@@ -179,13 +179,14 @@ export function camp(bot, options, resources) {
   }
 
   const iron = has(/^(iron|diamond|netherite)_pickaxe$/)
-  if (!iron && count('iron_ingot') >= 3) {
+  if (options.task?.item !== 'iron_ingot' && !iron && count('iron_ingot') >= 3) {
     if (count('stick') < 2) return planks(2) ? craft('stick') : wood()
     return benchRecipe('iron_pickaxe')
   }
-  const ore = find(iron ? /^(deepslate_)?diamond_ore$/ : /^(deepslate_)?iron_ore$/, 16,
+  const ore = find(iron && options.task?.item !== 'iron_ingot' ? /^(deepslate_)?diamond_ore$/ : /^(deepslate_)?iron_ore$/, 16,
     b => !b.position.equals(here.floored().minus(up)) && bot.canSeeBlock(b))
   if (ore) return dig(ore)
+  if (options.task) return { kind: 'explore' }
   if (buildHome && bot.game.dimension === 'overworld' && !blocked.has('site') && !memory.point('home')) {
     const job = shelter(bot, memory, items, wood)
     if (job) return job

@@ -1,3 +1,4 @@
+import { request, delivery } from './tasks.js'
 import mineflayer from 'mineflayer'
 import navigation from 'mineflayer-pathfinder'
 import { parse, clarify, decide } from './brain.js'
@@ -60,6 +61,11 @@ async function run(job) {
   }, job.kind === 'smelt' ? 30000 : 18000)
   try {
     await perform(bot, job, controller.signal)
+    if (job.kind === 'deliver' && settings.task === job.task) {
+      settings.task = undefined
+      autonomous = false
+      bot.chat('Sudah kujatuhkan ' + job.task.amount + ' ' + job.task.item + ' di dekat ' + job.task.player)
+    }
   } catch (err) {
     if (!controller.signal.aborted) {
       console.warn(state, err.message)
@@ -152,7 +158,20 @@ async function tick() {
   if (Date.now() < nextPlan) return
   nextPlan = Date.now() + 3000
   for (const [key, until] of blocked) if (until < Date.now()) blocked.delete(key)
-  let job = plan(bot, blocked, hunt, settings)
+  const task = settings.task
+  const ready = task && delivery(bot, task)
+  if (ready && blocked.has(ready.key)) { state = 'wait'; return }
+  let job = ready || plan(bot, blocked, hunt, settings)
+  if (task && !ready) {
+    task.misses = job.kind === 'explore' || blocked.has(job.key) ? task.misses + 1 : 0
+    if (task.misses >= 8) {
+      settings.task = undefined
+      autonomous = false
+      state = 'idle'
+      bot.chat('Pencarian terhenti. Belum menemukan jalur atau bahan yang aman.')
+      return
+    }
+  }
   if (blocked.has(job.key)) job = { kind: 'explore' }
   if (job.kind === 'rest' || job.kind === 'full') {
     state = job.kind
@@ -166,7 +185,8 @@ bot.on('chat', async (player, message) => {
   const match = /^!?aether[,:]?\s+(.+)$/i.exec(message.trim())
   if (!match) return
   const text = match[1]
-  let action = parse(text)
+  const task = request(text, player, bot.entity?.position)
+  let action = task ? 'survival' : parse(text)
   if (!action && env.GROQ_API_KEY && Date.now() >= nextAI) {
     nextAI = Date.now() + 10000
     const current = ++revision
@@ -177,7 +197,7 @@ bot.on('chat', async (player, message) => {
     }
     if (current !== revision || !timer) return
   }
-  if (action === 'status') return bot.chat('HP ' + bot.health + ', makanan ' + bot.food + ', aksi ' + state)
+  if (action === 'status') return bot.chat('HP ' + bot.health + ', makanan ' + bot.food + ', aksi ' + state + (settings.task ? ' untuk ' + settings.task.amount + ' ' + settings.task.item : ''))
   if (action === 'inventory') {
     const items = bot.inventory.items().map(i => i.count + ' ' + i.name)
     return bot.chat('Tas: ' + (items.join(', ').slice(0, 200) || 'kosong'))
@@ -189,6 +209,7 @@ bot.on('chat', async (player, message) => {
   revision++
   halt()
   if (bot.isSleeping) bot.wake().catch(err => console.warn(err.message))
+  settings.task = task
   autonomous = action === 'survival'
   order = ['follow', 'come', 'home'].includes(action) ? { action, player } : undefined
   if (action === 'home') {
@@ -197,14 +218,14 @@ bot.on('chat', async (player, message) => {
   }
   if (autonomous) {
     nextPlan = 0
-    return bot.chat('Mode survival aktif.')
+    return bot.chat(task ? 'Aku cari ' + task.amount + ' ' + task.item : 'Mode survival aktif.')
   }
   bot.chat(!order ? 'Perintah dibatalkan.' : action === 'come' ? 'Aku ke sana.' : 'Aku ikut ' + player)
 })
 
 function reset() {
   clearInterval(timer)
-  timer = order = undefined
+  timer = order = settings.task = undefined
   revision++
   halt()
   blocked.clear()

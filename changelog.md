@@ -1,5 +1,9 @@
 # Catatan patch Aether Gen 2
 
+## v0.4.0 — Perencana tugas pemain
+
+Perintah seperti `Aether cariin gw 10 iron` menerima 1–64 ingot besi, berlian, atau cobblestone. Bot menyiapkan alat, mencari bahan, lalu menjatuhkannya di dekat peminta. Pencarian dibatasi jika berulang kali buntu. Tes memeriksa jumlah dan identitas penerima.
+
 ## v0.3.0 — Pondok, peralatan besi, dan gerak jarak dekat
 
 ### Fitur baru

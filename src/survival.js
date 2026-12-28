@@ -1,3 +1,4 @@
+import { handOver } from './tasks.js'
 import { build, camp, field, replant, smelt, stash, store } from './camp.js'
 import { Vec3 } from 'vec3'
 import navigation from 'mineflayer-pathfinder'
@@ -122,6 +123,10 @@ export function plan(bot, blocked, hunt, options = {}) {
       return [up, ...sides].some(dir => bot.blockAt(p.plus(dir))?.name === 'air')
     }, 512)
   }
+  if (options.task?.item === 'cobblestone' && pick) {
+    const stone = rock()
+    return stone ? dig(stone) : explore
+  }
   if (!needed) {
     if (options.memory) {
       const job = camp(bot, { ...options, blocked }, {
@@ -180,6 +185,9 @@ export async function perform(bot, job, signal) {
   const { block, name, table, target } = job
   check()
   switch (job.kind) {
+    case 'deliver':
+      await approach(target.position, 2)
+      return handOver(bot, job, signal)
     case 'travel':
       await bot.pathfinder.goto(new navigation.goals.GoalBlock(...job.point.toArray()))
       check()
