@@ -65,7 +65,7 @@ server.on('playerJoin', client => {
     client.write('set_slot', { windowId: 0, slot: 36, item: { present: false } })
   })
   const command = text => client.write('chat', {
-    message: JSON.stringify({ text: '[MEMBER] .Steve: Aether ' + text }),
+    message: JSON.stringify({ text: '[MEMBER] ' + (text === 'stop' ? '.Alex' : '.Steve') + ': Aether ' + text }),
     position: 0, sender: '00000000-0000-0000-0000-000000000001'
   })
   const sequence = []
@@ -95,7 +95,7 @@ server.on('listening', async () => {
   Object.assign(process.env, {
     SERVER_PASSWORD: 'localTest', SERVER_REGISTER: 'true', SERVER_AUTH_SUCCESS: '',
     SERVER_DIALOGS: JSON.stringify([{ source: 'menu', match: 'Pilih Mode', item: 'grass_block', slot: 13 }]),
-    MC_VERSION: version, PLAYERS: '.Steve', MC_HOST: host, MC_PORT: String(port), MC_AUTH: 'offline',
+    MC_VERSION: version, PLAYERS: '.Steve', PUBLIC_CHAT: 'true', MC_HOST: host, MC_PORT: String(port), MC_AUTH: 'offline',
     MC_USERNAME: 'Aether', AUTO_SURVIVAL: 'true', GROQ_API_KEY: ''
   })
   await import('../src/index.js')

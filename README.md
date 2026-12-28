@@ -1,9 +1,9 @@
-# Aether Gen 2 · v1.1.2
+# Aether Gen 2 · v1.2.0
 
 [Catatan patch](changelog.md)
 
 Bot Mineflayer untuk Minecraft Java Edition. Aether mulai bekerja setelah masuk ke dunia Survival.
-Pengambilan keputusan survival berjalan lokal setiap 500 ms. Groq bersifat opsional untuk menafsirkan perintah chat.
+Pengambilan keputusan survival berjalan lokal setiap 500 ms. Groq bersifat opsional untuk menjawab percakapan dan menafsirkan permintaan pemain.
 
 **Gunakan di dunia yang mengizinkan bot mengubah blok dan berburu.** Aether bisa menebang kayu,
 menambang batu, memanen melon, mengambil barang, memasang meja atau kasur, dan berburu hewan.
@@ -25,7 +25,9 @@ npm start
 | --- | --- |
 | MC_HOST, MC_PORT | Alamat server Java. Bawaan localhost dan 25565 |
 | MC_AUTH, MC_USERNAME | Pada server online pilih microsoft, isi akun bot dan ikuti petunjuk login terminal. Gunakan offline hanya di server uji tepercaya karena nama pemain bisa dipalsukan |
-| PLAYERS | Nama pemain yang boleh memberi perintah, dipisahkan koma. Kosongkan untuk bermain mandiri tanpa perintah chat |
+| PLAYERS | Nama pemain dengan akses penuh, dipisahkan koma. Kosong berarti hanya akses publik |
+| PUBLIC_CHAT | Default true. Isi false untuk membatasi chat ke PLAYERS |
+| CHAT_DEBUG | Isi true untuk melihat nama pemanggil dan status penerimaan di terminal |
 | AUTO_SURVIVAL | Bawaan true. Jika false, bot menunggu perintah saat masuk |
 | AUTO_HUNT | Bawaan true. Jika false, bot tidak berburu meskipun pemain mengaktifkan survival |
 | SMOOTH_FOLLOW | Bawaan true. Pilih false untuk selalu mengikuti pemain dengan Pathfinder |
@@ -164,7 +166,11 @@ Crafting, penempatan blok, dan tidur memakai API bawaan Mineflayer.
 
 ## Perintah chat
 
-Isi `PLAYERS` dengan nama pengirim yang tampil saat mengetik `players` di terminal bot. Misalnya untuk chat `[MEMBER] .Steve: ikuti aku aether`, gunakan `PLAYERS=.Steve` dan restart bot. Nama `.Steve` dan `Steve` berbeda. Jika daftar kosong, perintah chat tetap nonaktif. Panggilan Aether atau username bot dapat dipakai di awal atau akhir pesan. Format chat kustom bergantung pada server. Gunakan hanya pada server dengan identitas pemain yang tepercaya.
+Semua pemain bisa memanggil Aether secara default, termasuk jika `PLAYERS=` kosong. Sebut Aether atau username bot di dalam pesan, misalnya `halo @Aether kamu siapa?` atau `follow me aether`. Bot mengabaikan obrolan tanpa panggilan. Pemain umum bisa mengobrol, mengatur profil sendiri, meminta bantuan, mengecek status, memanggil, mengikuti dan menghentikan bot. Mereka tidak bisa membatalkan tugas pengumpulan aktif.
+
+Untuk pengumpulan barang, tas, pulang dan mengaktifkan kembali survival setelah stop, tambahkan nama pemilik ke `PLAYERS`. Cek dengan mengetik `players` di terminal bot. Untuk pengirim `[MEMBER] .Steve: ikuti aku aether`, gunakan `PLAYERS=.Steve` lalu restart. Nama `.Steve` dan `Steve` berbeda. `PLAYERS=*` memberikan akses penuh ke semua orang. Gunakan hanya di server tepercaya karena sebagian server mengirim nama sebagai teks biasa.
+
+Jika bot diam, aktifkan `CHAT_DEBUG=true` dan restart. Jika tertahan login atau menu, selesaikan langkah tersebut dulu. Gunakan `lanjut` di terminal hanya jika sudah berhasil login dan dialog selesai.
 
 | Pesan | Respons |
 | --- | --- |
@@ -198,10 +204,10 @@ Hotbar mengutamakan pedang, beliung dan kapak di tiga slot pertama. Bot mencoba 
 
 ## Groq dan privasi
 
-Jika kunci diisi, bot mengirim teks perintah yang tidak dikenali setelah sapaan dari pemain yang diizinkan ke Groq. Tugas yang buntu juga bisa meminta satu saran terbatas untuk melanjutkan, kembali, atau berhenti. Permintaan pemulihan hanya berisi jenis item, jumlah, dan jumlah percobaan. Preferensi serta ringkasan hasil tugas disimpan dalam folder lokal `.aether/`.
+Jika kunci diisi, bot mengirim sapaan, pertanyaan dan permintaan yang belum dikenal ke Groq bersama aksi bot saat ini. Panggilan publik memakai kuota pemilik kunci. Perintah pasti seperti `Aether sini` tetap diproses lokal. Tugas yang buntu juga bisa meminta satu saran terbatas untuk melanjutkan, kembali, atau berhenti. Permintaan pemulihan hanya berisi jenis item, jumlah, dan jumlah percobaan. Preferensi serta ringkasan hasil tugas disimpan dalam folder lokal `.aether/`.
 
-Maksimal satu permintaan per 10 detik dengan batas waktu 6 detik. Groq tidak bisa mengaktifkan mode
-survival, mengirim perintah server, atau menjalankan kode. Jika layanan gagal, bot menampilkan bantuan.
+Jeda permintaan chat AI 5 detik per pemain dan 2 detik untuk seluruh server. Batas waktu respons 10 detik. Groq tidak bisa mengaktifkan mode
+survival, mengirim perintah server, atau menjalankan kode. Jika layanan gagal, bot memberi tahu pemain.
 
 ## Pengujian dan batasan
 

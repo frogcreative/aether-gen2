@@ -1,5 +1,11 @@
 # Catatan patch Aether Gen 2
 
+## v1.2.0 — Chat publik dengan Groq
+
+- Semua pemain bisa memanggil Aether meski PLAYERS kosong. Tugas pengumpulan, inventaris, pulang dan mode survival tetap khusus PLAYERS.
+- Groq menjawab pertanyaan di chat dan mengenali permintaan gerak. Perintah standar tetap lokal. Ada jeda pemakaian AI per pemain dan server.
+- Tambah dukungan format chat berperingkat, identitas pengirim Java, panggilan @Aether dan diagnostik CHAT_DEBUG.
+
 ## v1.1.2 — Chat Bedrock dan navigasi pantai
 
 Pertahankan awalan titik pada nama pemain di chat berperingkat. Aether menerima panggilan di depan atau belakang perintah. Ketik `players` di terminal untuk mengecek nama yang perlu dimasukkan ke PLAYERS. Bot mencoba berenang ke pantai, mengecek jalur sebelum menjelajah, dan memberi jeda saat gagal berulang. 41 tes lokal lulus. Simulasi protokol menguji perintah pemain bertitik dengan awalan [MEMBER]. Pergerakan di server publik belum diuji.

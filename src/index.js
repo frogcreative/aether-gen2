@@ -1,4 +1,4 @@
-import { chatLine, addressed } from './incoming.js'
+import { incoming, addressed } from './incoming.js'
 import { explore, swim } from './explore.js'
 import { serverConfig, serverSession } from './server.js'
 import { ascend } from './mining.js'
@@ -6,7 +6,7 @@ import { social, record } from './social.js'
 import { request, delivery } from './tasks.js'
 import mineflayer from 'mineflayer'
 import navigation from 'mineflayer-pathfinder'
-import { parse, clarify, decide, recover } from './brain.js'
+import { parse, converse, decide, recover } from './brain.js'
 import tool from 'mineflayer-tool'
 import armor from 'mineflayer-armor-manager'
 import { loader as autoEat } from 'mineflayer-auto-eat'
@@ -17,7 +17,9 @@ import { defense, meals, plan, perform } from './survival.js'
 const env = process.env
 const authConfig = serverConfig(env)
 const players = new Set(env.PLAYERS?.split(',').map(name => name.trim()).filter(Boolean))
-if (!players.size) console.warn('PLAYERS kosong, perintah chat dinonaktifkan.')
+const publicChat = env.PUBLIC_CHAT !== 'false'
+const cooldowns = new Map()
+console.log('Chat:', publicChat ? 'semua pemain' : 'khusus PLAYERS', '| Groq:', env.GROQ_API_KEY ? 'aktif' : 'tanpa kunci')
 const bot = mineflayer.createBot({
   version: authConfig.version,
   host: env.MC_HOST || 'localhost', port: Number(env.MC_PORT || 25565),
@@ -239,33 +241,51 @@ async function tick() {
 }
 
 bot.on('messagestr', (raw, source, original, sender) => {
-  if (!['chat', 'system'].includes(source)) return
-  const line = chatLine(raw)
-  if (!line) return
-  const known = sender && bot.uuidToUsername?.[sender]
-  if (known && known !== line[0]) return
-  bot.emit('chat', ...line)
+  const line = incoming(bot, raw, source, original, sender)
+  if (line) bot.emit('chat', ...line)
+  else if (env.CHAT_DEBUG === 'true' && addressed(raw, bot.username)) {
+    console.log('[chat] Panggilan tanpa format pengirim yang dikenali:', source)
+  }
 })
 
 bot.on('chat', async (player, message) => {
-  if (session.blocked() || (authConfig.password && message.includes(authConfig.password))) return
-  if (!players.has(player) || player === bot.username || !timer) return
+  if (!timer || player === bot.username || !/^[.\w-]{1,32}$/.test(player)) return
+  const trusted = players.has(player) || players.has('*')
   const text = addressed(message, bot.username)
-  if (!text) return
+  if (!text || (!publicChat && !trusted)) return
+  if (env.CHAT_DEBUG === 'true') console.log('[chat]', player, session.blocked() ? 'tertahan login/menu' : 'diterima')
+  if (session.blocked() || [authConfig.password, env.GROQ_API_KEY].some(secret => secret && message.includes(secret)) ||
+      /\/(?:login|register|reg|l)\b|gsk_/i.test(message)) return
   const greeting = social(settings.memory, player, text)
-  if (greeting) return bot.chat(greeting)
+  if (greeting && !/^(hai|halo|hello|hi)$/i.test(text)) return bot.chat(greeting)
   const task = request(text, player, bot.entity?.position)
   let action = task ? 'survival' : parse(text)
-  if (!action && env.GROQ_API_KEY && Date.now() >= nextAI) {
-    nextAI = Date.now() + 10000
-    const current = ++revision
+  const say = reply => bot.chat(player + ', ' + reply)
+  if (!action) {
+    const fallback = greeting || 'Aku bisa bantu. Coba Aether sini, ikut aku, status atau stop.'
+    if (!env.GROQ_API_KEY) return bot.chat(fallback)
+    const now = Date.now()
+    if (now < (cooldowns.get(player) || 0) || now < nextAI) return say('Sebentar, coba lagi beberapa detik ya.')
+    for (const [name, until] of cooldowns) if (until <= now) cooldowns.delete(name)
+    cooldowns.set(player, now + 5000)
+    nextAI = now + 2000
+    const current = revision
     try {
-      action = await clarify(text, env.GROQ_API_KEY, env.GROQ_MODEL || 'llama-3.1-8b-instant')
+      const result = await converse(text, env.GROQ_API_KEY, env.GROQ_MODEL || 'llama-3.1-8b-instant', fetch, state)
+      if (!timer || session.blocked() || current !== revision) return
+      action = result.action
+      if (!action) return result.reply ? say(result.reply) : bot.chat(fallback)
     } catch (err) {
       warn(err)
+      if (timer && !session.blocked() && current === revision) say('AI belum bisa menjawab. Coba lagi nanti.')
+      return
     }
-    if (current !== revision || !timer) return
   }
+  if (!trusted && (task || ['inventory', 'home', 'survival'].includes(action))) {
+    return say('Akses tugas, tas, rumah dan survival diatur lewat PLAYERS.')
+  }
+  if (!trusted && settings.task && ['follow', 'come', 'stop'].includes(action)) return say('Aku masih mengerjakan pesanan.')
+  if (!trusted && action === 'help') return say('Coba Aether sini, ikut aku, status, stop, atau tanya apa saja.')
   if (action === 'status') return bot.chat('HP ' + bot.health + ', makanan ' + bot.food + ', aksi ' + state + (settings.task ? ' untuk ' + settings.task.amount + ' ' + settings.task.item : ''))
   if (action === 'inventory') {
     const items = bot.inventory.items().map(i => i.count + ' ' + i.name)
@@ -304,6 +324,7 @@ function reset() {
   revision++
   halt()
   blocked.clear()
+  cooldowns.clear()
   search.fails = search.retry = 0
   search.skip = undefined
   state = 'idle'
