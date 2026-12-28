@@ -21,7 +21,8 @@ const { pathfinder, Movements, goals } = navigation
 for (const plugin of [pathfinder, tool.plugin, autoEat, armor]) bot.loadPlugin(plugin)
 
 const guide = follower(bot, env.SMOOTH_FOLLOW !== 'false')
-const settings = { buildHome: env.AUTO_BUILD !== 'false', farm: env.AUTO_FARM === 'true' }
+const settings = { manage: true, mine: env.AUTO_MINE === 'true', discard: env.AUTO_DISCARD === 'true',
+  buildHome: env.AUTO_BUILD !== 'false', farm: env.AUTO_FARM === 'true' }
 const threats = new Set(['creeper', 'zombie', 'skeleton', 'witch', 'drowned',
   'husk', 'pillager', 'vindicator', 'warden', 'cave_spider', 'zombie_villager',
   'stray', 'ravager', 'slime', 'bogged', 'phantom', 'blaze', 'wither_skeleton'])
@@ -159,7 +160,11 @@ async function tick() {
   nextPlan = Date.now() + 3000
   for (const [key, until] of blocked) if (until < Date.now()) blocked.delete(key)
   const task = settings.task
-  const ready = task && delivery(bot, task)
+  let ready = task && delivery(bot, task)
+  if (ready && task.path && !task.finished) {
+    if (pos.floored().equals(task.path[0])) task.finished = true
+    else ready = { kind: 'travel', point: task.path[0], key: 'ascent' }
+  }
   if (ready && blocked.has(ready.key)) { state = 'wait'; return }
   let job = ready || plan(bot, blocked, hunt, settings)
   if (task && !ready) {

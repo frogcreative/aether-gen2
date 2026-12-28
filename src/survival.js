@@ -1,3 +1,4 @@
+import { organize, safeCut, tunnel } from './mining.js'
 import { handOver } from './tasks.js'
 import { build, camp, field, replant, smelt, stash, store } from './camp.js'
 import { Vec3 } from 'vec3'
@@ -36,6 +37,10 @@ export function plan(bot, blocked, hunt, options = {}) {
   const has = pattern => items.some(i => pattern.test(i.name))
   const near = (entity, range) => entity.isValid && pos.distanceTo(entity.position) <= range &&
     !blocked.has('entity:' + entity.id)
+  if (options.manage && !blocked.has('inventory')) {
+    const job = organize(bot, items, options.discard)
+    if (job) return job
+  }
   const loot = bot.nearestEntity(e => e.name === 'item' && near(e, 6) && useful(e.getDroppedItem()?.name))
   if (!bot.inventory.emptySlotCount()) {
     const job = options.memory && !blocked.has('store') && stash(bot, options.memory, items)
@@ -123,6 +128,11 @@ export function plan(bot, blocked, hunt, options = {}) {
       return [up, ...sides].some(dir => bot.blockAt(p.plus(dir))?.name === 'air')
     }, 512)
   }
+  const chest = options.memory?.point('chest')
+  if (options.task && chest && !blocked.has('withdraw') && pos.distanceTo(chest) < 16 && bot.blockAt(chest)?.name === 'chest') {
+    return { kind: 'withdraw', key: 'withdraw', block: bot.blockAt(chest), name: options.task.item,
+      amount: options.task.amount - count(options.task.item) }
+  }
   if (options.task?.item === 'cobblestone' && pick) {
     const stone = rock()
     return stone ? dig(stone) : explore
@@ -132,6 +142,9 @@ export function plan(bot, blocked, hunt, options = {}) {
       const job = camp(bot, { ...options, blocked }, {
         items, wood, count, has, planks, craft, benchRecipe, dig, place, find, rock
       })
+      if (options.mine && options.task && job?.kind === 'explore') {
+        return tunnel(bot, options.task, blocked) || job
+      }
       if (job) return job
     }
     return supply < 3 ? explore : { kind: 'rest' }
@@ -185,6 +198,22 @@ export async function perform(bot, job, signal) {
   const { block, name, table, target } = job
   check()
   switch (job.kind) {
+    case 'hotbar':
+      return bot.moveSlotItem(job.item.slot, job.slot)
+    case 'discard':
+      return bot.tossStack(job.junk)
+    case 'withdraw': {
+      await approach(block.position, 2)
+      check()
+      const chest = await bot.openContainer(block)
+      try {
+        check()
+        const item = chest.containerItems().find(i => i.name === job.name)
+        if (!item) throw new Error('Stok tidak ada')
+        await chest.withdraw(item.type, item.metadata, Math.min(job.amount, item.count))
+      } finally { await chest.close() }
+      return
+    }
     case 'deliver':
       await approach(target.position, 2)
       return handOver(bot, job, signal)
@@ -249,6 +278,7 @@ export async function perform(bot, job, signal) {
       }
       await bot.tool.equipForBlock(current, { requireHarvest: true })
       check()
+      if ((job.mining || current.name.endsWith('_ore')) && !safeCut(bot, current.position)) throw new Error('Galian berisiko')
       await bot.dig(current, true, 'raycast')
       await pause(500)
       return

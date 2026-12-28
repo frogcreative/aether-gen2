@@ -18,3 +18,19 @@ test('bounded, local requests and exact delivery', async () => {
   entity.isValid = false
   await assert.rejects(handOver(bot, job, new AbortController().signal))
 })
+
+import { route, safeCut, organize } from './mining.js'
+test('staircase, opposite branches and hazard rejection', () => {
+  const path = route(position, 10)
+  assert.equal(path[10].y, 54)
+  assert.ok(path.some(p => p.z === 6) && path.some(p => p.z === -6))
+  const bot = { entity: { position }, blockAt: () => ({ name: 'lava' }) }
+  assert.equal(safeCut(bot, path[1]), false)
+  bot.blockAt = () => ({ name: 'stone' })
+  assert.equal(safeCut(bot, path[1]), true)
+  assert.equal(safeCut(bot, position.offset(0, -1, 0)), false)
+})
+test('hotbar prioritizes intact pickaxe', () => {
+  const tools = [36, 37].map(slot => ({ name: 'iron_pickaxe', slot, maxDurability: 250, durabilityUsed: slot === 37 ? 249 : 0 }))
+  assert.equal(organize({ QUICK_BAR_START: 36 }, tools, false).item.slot, 36)
+})

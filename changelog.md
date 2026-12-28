@@ -1,5 +1,9 @@
 # Catatan patch Aether Gen 2
 
+## v0.5.0 — Tambang dan inventaris
+
+AUTO_MINE=true mengizinkan tangga turun maksimal 128 langkah dan dua cabang enam blok per tugas besi atau berlian. Bot memeriksa bahaya, memakai obor yang dibawa dan mencoba kembali. Hotbar mengutamakan alat utuh. Permintaan dapat memakai stok peti bot. AUTO_DISCARD=true mengizinkan membuang tanah dan batuan biasa saat inventaris hampir penuh. Tes mencakup rute, bahaya dan prioritas alat.
+
 ## v0.4.0 — Perencana tugas pemain
 
 Perintah seperti `Aether cariin gw 10 iron` menerima 1–64 ingot besi, berlian, atau cobblestone. Bot menyiapkan alat, mencari bahan, lalu menjatuhkannya di dekat peminta. Pencarian dibatasi jika berulang kali buntu. Tes memeriksa jumlah dan identitas penerima.
