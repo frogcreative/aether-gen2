@@ -33,6 +33,7 @@ test('stop overrides pending Groq decision and local commands skip API', async t
   process.env.GROQ_API_KEY = 'fake'
   const bot = new EventEmitter()
   bot.loadPlugin = () => {}
+  bot.armorManager = { async equipAll() {} }
   bot.registry = (await import('minecraft-data')).default('1.21.4')
   bot.pathfinder = { setMovements() {} }
   const log = []

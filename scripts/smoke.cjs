@@ -1,0 +1,74 @@
+// Minimal local protocol fixture. No external server, account or Groq key needed.
+const assert = require('node:assert/strict')
+const mc = require('minecraft-protocol')
+const version = '1.16.5'
+const Chunk = require('prismarine-chunk')(version)
+const { Vec3 } = require('vec3')
+const data = require('minecraft-data')(version)
+const host = '127.0.0.1'
+const port = 25587
+const server = mc.createServer({ 'online-mode': false, encryption: false, host, port, version })
+const chunk = new Chunk()
+for (let x = 0; x < 16; x++) {
+  for (let z = 0; z < 16; z++) {
+    chunk.setBlockStateId(new Vec3(x, 100, z), data.blocksByName.grass_block.defaultState)
+  }
+}
+for (let y = 101; y <= 104; y++) {
+  chunk.setBlockStateId(new Vec3(9, y, 8), data.blocksByName.oak_log.defaultState)
+}
+
+server.on('playerJoin', client => {
+  client.write('login', { ...data.loginPacket, entityId: client.id, gameMode: 0, worldName: 'minecraft:overworld' })
+  client.write('map_chunk', {
+    x: 0, z: 0, groundUp: true, biomes: chunk.dumpBiomes(),
+    heightmaps: { type: 'compound', name: '', value: {} },
+    bitMap: chunk.getMask(), chunkData: chunk.dump(), blockEntities: []
+  })
+  client.write('position', { x: 8.5, y: 101, z: 8.5, yaw: 0, pitch: 0, flags: 0, teleportId: 1 })
+  client.write('set_slot', {
+    windowId: 0, slot: 36, item: { present: true, itemId: data.itemsByName.bread.id, itemCount: 1 }
+  })
+  client.write('update_health', { health: 20, food: 14, foodSaturation: 4 })
+  let ate = false
+  client.on('use_item', () => {
+    ate = true
+    client.write('entity_status', { entityId: client.id, entityStatus: 9 })
+    client.write('update_health', { health: 20, food: 19, foodSaturation: 4 })
+    client.write('set_slot', { windowId: 0, slot: 36, item: { present: false } })
+  })
+  const command = text => client.write('chat', {
+    message: JSON.stringify({ text: '<Steve> Aether ' + text }),
+    position: 0, sender: '00000000-0000-0000-0000-000000000001'
+  })
+  const sequence = []
+  client.on('block_dig', ({ status, location }) => {
+    if (status === 5) return // Release use-item before eating
+    assert.ok(ate, 'bot must eat first')
+    assert.equal(location.x, 9)
+    assert.equal(location.z, 8)
+    assert.ok(location.y >= 101 && location.y <= 104)
+    sequence.push(status)
+    if (sequence.length === 1) command('stop')
+    if (sequence.length === 2) {
+      assert.deepEqual(sequence, [0, 1])
+      setTimeout(() => {
+        assert.equal(sequence.length, 2, 'bot must stay paused')
+        command('survival')
+      }, 1600)
+    }
+    if (sequence.length === 3) {
+      assert.deepEqual(sequence, [0, 1, 0])
+      console.log('OK: spawn, eat, mine oak, stop, stay paused, resume')
+      process.exit(0)
+    }
+  })
+})
+server.on('listening', async () => {
+  Object.assign(process.env, {
+    PLAYERS: 'Steve', MC_HOST: host, MC_PORT: String(port), MC_AUTH: 'offline',
+    MC_USERNAME: 'Aether', AUTO_SURVIVAL: 'true', GROQ_API_KEY: ''
+  })
+  await import('../src/index.js')
+})
+setTimeout(() => assert.fail('Simulation timed out'), 15000)
