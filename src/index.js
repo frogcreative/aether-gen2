@@ -1,3 +1,4 @@
+import { social, record } from './social.js'
 import { request, delivery } from './tasks.js'
 import mineflayer from 'mineflayer'
 import navigation from 'mineflayer-pathfinder'
@@ -63,6 +64,7 @@ async function run(job) {
   try {
     await perform(bot, job, controller.signal)
     if (job.kind === 'deliver' && settings.task === job.task) {
+      record(settings.memory, job.task, true)
       settings.task = undefined
       autonomous = false
       bot.chat('Sudah kujatuhkan ' + job.task.amount + ' ' + job.task.item + ' di dekat ' + job.task.player)
@@ -170,6 +172,7 @@ async function tick() {
   if (task && !ready) {
     task.misses = job.kind === 'explore' || blocked.has(job.key) ? task.misses + 1 : 0
     if (task.misses >= 8) {
+      record(settings.memory, task, false)
       settings.task = undefined
       autonomous = false
       state = 'idle'
@@ -191,6 +194,8 @@ bot.on('chat', async (player, message) => {
   const match = /^!?aether[,:]?\s+(.+)$/i.exec(message.trim())
   if (!match) return
   const text = match[1]
+  const greeting = social(settings.memory, player, text)
+  if (greeting) return bot.chat(greeting)
   const task = request(text, player, bot.entity?.position)
   let action = task ? 'survival' : parse(text)
   if (!action && env.GROQ_API_KEY && Date.now() >= nextAI) {

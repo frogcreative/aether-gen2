@@ -43,3 +43,16 @@ test('weapon cooldown and excluded targets', async () => {
   }
 })
 function signalForTest() { return new AbortController().signal }
+
+import { social, record } from './social.js'
+test('preferences, outcomes, isolation and erasure', () => {
+  const memory = { data: {}, save(patch) { Object.assign(this.data, patch) } }
+  social(memory, 'Sam', 'panggil aku Boss')
+  social(memory, 'Sam', 'gaya formal')
+  record(memory, request('cari 1 besi', 'Sam', position), true)
+  assert.equal(social(memory, 'Sam', 'halo'), 'Selamat datang, Boss.')
+  assert.match(social(memory, 'Sam', 'riwayat'), /selesai 1/)
+  assert.doesNotMatch(social(memory, 'Alex', 'halo'), /Boss/)
+  social(memory, 'Sam', 'lupakan aku')
+  assert.doesNotMatch(social(memory, 'Sam', 'halo'), /Boss/)
+})

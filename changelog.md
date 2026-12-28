@@ -1,5 +1,9 @@
 # Catatan patch Aether Gen 2
 
+## v0.8.0 — Kepribadian dan memori pemain
+
+Aether mengenali sapaan, nama panggilan dan gaya formal atau santai. Riwayat menyimpan jumlah tugas dan hasil terakhir per pemain tanpa transkrip. Gunakan `Aether lupakan aku` untuk menghapus profil. Tes mencakup pemisahan profil dan penghapusan.
+
 ## v0.7.0 — Pondok dan kebun
 
 HUT_SIZE=5 memilih pondok 55 papan dengan ruang dalam 3×3. Ukuran 3 tetap bawaan. AUTO_FARM=true menambahkan pembuatan cangkul dan penanaman di samping air jika ada bibit. Tes memeriksa penyangga atap dan penanaman.
