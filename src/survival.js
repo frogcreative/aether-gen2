@@ -1,3 +1,4 @@
+import { build, camp, field, replant, smelt, stash, store } from './camp.js'
 import { Vec3 } from 'vec3'
 import navigation from 'mineflayer-pathfinder'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -13,7 +14,7 @@ const edible = new Set([
   'potato', 'beetroot', 'cooked_rabbit', 'pumpkin_pie', 'dried_kelp', 'cookie'
 ])
 const useful = name => edible.has(name) || /(_log|_wool|_planks|_pickaxe|_axe|_sword|_bed)$/.test(name) ||
-  ['stick', 'cobblestone', 'crafting_table', 'wheat'].includes(name)
+  ['stick', 'cobblestone', 'crafting_table', 'wheat', 'wheat_seeds', 'diamond', 'raw_iron', 'iron_ore', 'deepslate_iron_ore', 'coal'].includes(name)
 
 export function meals(bot) {
   return bot.autoEat.findBestChoices(bot.inventory.items().filter(i => edible.has(i.name)), 'saturation')
@@ -27,7 +28,7 @@ export function canHunt(entity, registry) {
 }
 
 // Decide one step at a time. Re-read actual inventory after every server action.
-export function plan(bot, blocked, hunt) {
+export function plan(bot, blocked, hunt, options = {}) {
   const pos = bot.entity.position
   const items = bot.inventory.items()
   const count = name => items.reduce((n, i) => n + (i.name === name ? i.count : 0), 0)
@@ -35,7 +36,10 @@ export function plan(bot, blocked, hunt) {
   const near = (entity, range) => entity.isValid && pos.distanceTo(entity.position) <= range &&
     !blocked.has('entity:' + entity.id)
   const loot = bot.nearestEntity(e => e.name === 'item' && near(e, 6) && useful(e.getDroppedItem()?.name))
-  if (!bot.inventory.emptySlotCount()) return { kind: 'full' }
+  if (!bot.inventory.emptySlotCount()) {
+    const job = options.memory && !blocked.has('store') && stash(bot, options.memory, items)
+    return job || { kind: 'full' }
+  }
   if (loot) return { kind: 'pickup', target: loot, key: 'entity:' + loot.id }
 
   function find(pattern, radius, accept = () => true, count = 48) {
@@ -51,17 +55,26 @@ export function plan(bot, blocked, hunt) {
   const explore = { kind: 'explore' }
   const table = find(/^crafting_table$/, 14)
   const craft = (name, bench) => ({ kind: 'craft', name, table: bench, key: 'craft:' + name })
-  const place = name => ({ kind: 'place', name, key: 'place:' + name })
+  const place = name => ({ kind: 'place', name, key: 'place:' + name, memory: options.memory })
   const night = bot.time.timeOfDay >= 12541 && bot.time.timeOfDay <= 23458
   if (night && bot.game.dimension === 'overworld') {
     const bed = find(/_bed$/, 14, b => !bot.parseBedMetadata(b).occupied)
     if (bed) return { kind: 'sleep', block: bed, key: bed.position.toString() }
     const carried = items.find(i => i.name.endsWith('_bed'))
     if (carried) return place(carried.name)
+    const home = options.memory?.point('home')
+    if (home && !blocked.has('shelter') && pos.distanceTo(home) < 32 && bot.food > 16) {
+      if (!pos.floored().equals(home)) return { kind: 'travel', point: home, key: 'shelter' }
+      return { kind: 'rest' }
+    }
   }
 
   const supply = meals(bot).reduce((n, i) => n + i.count, 0)
   const forage = () => {
+    if (options.farm) {
+      const crop = field(bot, find, items)
+      if (crop) return crop
+    }
     const berries = find(/^sweet_berry_bush$/, 18, b => Number(b.getProperties().age) >= 2)
     if (berries) return { kind: 'harvest', block: berries, key: berries.position.toString() }
     const melon = find(/^melon$/, 18)
@@ -102,19 +115,37 @@ export function plan(bot, blocked, hunt) {
     const food = forage()
     if (food) return food
   }
-  if (!needed) return supply < 3 ? explore : { kind: 'rest' }
-  const [, name, amount, sticks] = needed
-  if (count('stick') < sticks) return planks(2) ? craft('stick') : wood()
-  if (!pick && !planks(amount)) return wood()
-  if (pick && count('cobblestone') < amount) {
-    const rock = find(/^stone$/, 16, b => {
+  function rock() {
+    return find(/^stone$/, 16, b => {
       const p = b.position
       if (p.equals(pos.floored().minus(up)) || Math.abs(p.y - pos.y) > 3) return false
       return [up, ...sides].some(dir => bot.blockAt(p.plus(dir))?.name === 'air')
     }, 512)
-    return rock ? dig(rock) : explore
+  }
+  if (!needed) {
+    if (options.memory) {
+      const job = camp(bot, { ...options, blocked }, {
+        items, wood, count, has, planks, craft, benchRecipe, dig, place, find, rock
+      })
+      if (job) return job
+    }
+    return supply < 3 ? explore : { kind: 'rest' }
+  }
+  const [, name, amount, sticks] = needed
+  if (count('stick') < sticks) return planks(2) ? craft('stick') : wood()
+  if (!pick && !planks(amount)) return wood()
+  if (pick && count('cobblestone') < amount) {
+    const stone = rock()
+    return stone ? dig(stone) : explore
   }
   return benchRecipe(name)
+}
+
+export function defense(bot, target) {
+  if (target.type === 'player' || !['zombie', 'husk', 'zombie_villager', 'drowned'].includes(target.name) ||
+      bot.health < 14 || bot.food < 10 || bot.entity.position.distanceTo(target.position) > 2.9) return
+  const weapon = bot.inventory.items().find(i => i.name.endsWith('_sword'))
+  if (weapon && visible(bot, target)) return { kind: 'defend', weapon, target }
 }
 
 function visible(bot, target) {
@@ -123,10 +154,12 @@ function visible(bot, target) {
   return !bot.world.raycast(start, delta.normalize(), delta.norm())
 }
 
-function placement(bot, bed) {
+function placement(bot, bed, memory) {
   const feet = bot.entity.position.floored()
   for (const dir of sides) {
     const p = feet.plus(dir)
+    const home = memory?.point('home') || memory?.point('site')
+    if (home && [0, 1, 2].some(z => home.offset(0, 0, z).equals(p))) continue
     const clear = at => bot.blockAt(at)?.name === 'air' && bot.blockAt(at.minus(up))?.boundingBox === 'block'
     if (clear(p) && (!bed || clear(p.plus(dir)))) return bot.blockAt(p.minus(up))
   }
@@ -147,6 +180,32 @@ export async function perform(bot, job, signal) {
   const { block, name, table, target } = job
   check()
   switch (job.kind) {
+    case 'travel':
+      await bot.pathfinder.goto(new navigation.goals.GoalBlock(...job.point.toArray()))
+      check()
+      if (!pos().floored().equals(job.point)) throw new Error('Jalur terhalang')
+      return
+    case 'build':
+      return build(bot, job, signal)
+    case 'store':
+    case 'smelt':
+    case 'farm':
+      await approach(block.position, 2)
+      check()
+      if (bot.blockAt(block.position)?.name !== block.name) throw new Error('Target berubah')
+      if (job.kind === 'store') return store(bot, job, signal)
+      if (job.kind === 'smelt') return smelt(bot, job, signal)
+      return replant(bot, block, signal)
+    case 'defend':
+      await bot.equip(job.weapon, 'hand')
+      check()
+      if (target.isValid && visible(bot, target) && pos().distanceTo(target.position) <= 2.9) {
+        await bot.lookAt(target.position.offset(0, target.height / 2, 0), true)
+        check()
+        if (target.isValid) bot.attack(target)
+      }
+      await pause(850)
+      return
     case 'eat':
       return bot.autoEat.eat({ food: job.food, equipOldItem: false })
     case 'explore': {
@@ -203,10 +262,15 @@ export async function perform(bot, job, signal) {
       return bot.craft(recipe, 1, table)
     }
     case 'place': {
-      const base = placement(bot, name.endsWith('_bed'))
+      const base = placement(bot, name.endsWith('_bed'), job.memory)
       await bot.equip(bot.inventory.items().find(i => i.name === name), 'hand')
       check()
-      return bot.placeBlock(base, up)
+      await bot.placeBlock(base, up)
+      const p = base.position.plus(up)
+      if (['chest', 'furnace'].includes(name) && bot.blockAt(p)?.name === name) {
+        job.memory?.save({ [name]: p.toArray() })
+      }
+      return
     }
     case 'sleep':
       await approach(block.position, 2)

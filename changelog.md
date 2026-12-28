@@ -1,0 +1,36 @@
+# Catatan patch Aether Gen 2
+
+## v0.3.0 — Pondok, peralatan besi, dan gerak jarak dekat
+
+### Fitur baru
+
+- Aether membuat pondok 3×3 dari 23 papan di tanah datar. Gunakan `Aether pulang` untuk kembali ke pondok yang sudah selesai.
+- Bot membuat furnace, memasak daging, melebur besi, dan mengambil hasilnya. Proses yang terputus dapat dilanjutkan saat furnace terjangkau.
+- Setelah membuat beliung besi, bot dapat menambang bijih berlian yang terlihat. Pencarian terbatas pada bijih terbuka.
+- Aether dapat menangkis ancaman dengan menyerang satu zombie, husk, drowned, atau zombie villager jika punya pedang dan kondisi cukup sehat. Bot tetap menghindari creeper dan kelompok monster.
+- Bot bisa menyimpan bahan berlebih di peti dan memanen serta menanam ulang tanaman matang jika ada benih.
+- Memori lokal menyimpan lokasi pondok, peti, furnace, dan pekerjaan yang tertunda. Bot menghindari posisi blok yang gagal dijangkau selama 30 detik, termasuk setelah tersambung kembali.
+
+### Gerakan dan pengaturan
+
+- `mineflayer-movement` 0.4.2 membantu mengikuti pemain hingga delapan blok di medan datar. Pathfinder mengambil alih untuk medan sulit, perjalanan jauh, dan posisi kerja.
+- `SMOOTH_FOLLOW`, `AUTO_DEFEND`, dan `AUTO_BUILD` aktif secara bawaan. Panen kebun memerlukan `AUTO_FARM=true`.
+- Setelah memperbarui kode, jalankan `npm ci` untuk memasang dependensi. Pertahankan isi `.env` lama dan periksa pengaturan baru di `.env.example`.
+
+### Pengujian
+
+19 tes lokal lulus. Simulasi protokol menguji spawn, makan, menebang, berhenti, dan lanjut.
+Pengujian pondok, furnace, pertanian, pertarungan, dan bijih memakai lingkungan simulasi.
+Permainan penuh di server vanilla belum diuji.
+
+## [v0.2.0](https://github.com/frogcreative/aether-gen2/commit/0b1541684edc34329d5b86d4303b891bb589bca6) — Survival mandiri
+
+- Tambah pengumpulan kayu, pembuatan peralatan batu, pencarian makanan, berburu, dan tidur.
+- Tambah pemilihan alat, makan otomatis, pemasangan armor, serta perintah `Aether survival` dan `Aether stop`.
+- 10 tes lokal dan simulasi protokol lulus.
+
+## [v0.1.0](https://github.com/frogcreative/aether-gen2/commit/08d324d8fdfae7c70e987ede9a75f60dff6cc0c2) — Versi awal
+
+- Tambah bot Minecraft Java berbasis Mineflayer, perintah pemain, dan navigasi Pathfinder.
+- Tambah Groq sebagai bantuan opsional untuk menafsirkan perintah yang ambigu.
+- Empat tes lokal lulus.

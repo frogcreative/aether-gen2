@@ -120,3 +120,60 @@ test('only direct commands enable survival', async () => {
   const fake = async () => Response.json({ choices: [{ message: { content: '{"action":"survival"}' } }] })
   assert.equal(await clarify('?', 'key', 'model', fake), undefined)
 })
+
+function campFixture() {
+  const world = fixture()
+  Object.assign(world.bag, { stone_pickaxe: 1, stone_axe: 1, stone_sword: 1, apple: 3 })
+  const data = {}
+  const memory = {
+    data, save: patch => Object.assign(data, patch),
+    point: key => data[key] ? new Vec3(...data[key]) : null
+  }
+  const next = (overrides = {}) => plan(world.bot, new Map(), true, { memory, ...overrides })
+  return { ...world, memory, next }
+}
+
+test('smelt food and raw iron, craft iron pickaxe, then target visible diamonds', async () => {
+  const { bot, bag, add, memory, next } = campFixture()
+  add('crafting_table', new Vec3(0, 64, 1))
+  add('diamond_ore', new Vec3(2, 64, 0))
+  bot.canSeeBlock = () => true
+  assert.equal(next().kind, 'rest')
+  add('iron_ore', new Vec3(1, 64, 0))
+  assert.equal(next().block.name, 'iron_ore')
+  Object.assign(bag, { cobblestone: 8, coal: 2, beef: 1, stick: 2 })
+  assert.equal(next().name, 'furnace')
+  await perform(bot, next(), new AbortController().signal)
+  assert.equal(next().kind, 'place')
+  bag.furnace--
+  const point = new Vec3(0, 64, -1)
+  add('furnace', point)
+  memory.save({ furnace: point.toArray() })
+  assert.equal(next().input, 'beef')
+  bag.beef--
+  bag.raw_iron = 3
+  assert.equal(next().input, 'raw_iron')
+  bag.raw_iron = 0
+  bag.iron_ingot = 3
+  assert.equal(next().name, 'iron_pickaxe')
+  await perform(bot, next(), new AbortController().signal)
+  assert.equal(next().block.name, 'diamond_ore')
+})
+
+test('complete a 23-block hut then remember it and return at night', () => {
+  const { bot, bag, add, next, memory } = campFixture()
+  const base = bot.blockAt
+  bot.blockAt = p => p.y === 63 ? { name: 'stone', boundingBox: 'block' } : base(p)
+  bag.oak_planks = 23
+  for (let i = 0; i < 23; i++) {
+    const job = next({ buildHome: true })
+    assert.equal(job.kind, 'build')
+    add(job.name, job.pos)
+    bag.oak_planks--
+  }
+  assert.equal(next({ buildHome: true }).kind, 'rest')
+  assert.deepEqual(memory.point('home'), bot.entity.position)
+  bot.entity.position = new Vec3(4, 64, 2)
+  bot.time.timeOfDay = 14000
+  assert.deepEqual(next().point, memory.point('home'))
+})

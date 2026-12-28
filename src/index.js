@@ -4,7 +4,9 @@ import { parse, clarify, decide } from './brain.js'
 import tool from 'mineflayer-tool'
 import armor from 'mineflayer-armor-manager'
 import { loader as autoEat } from 'mineflayer-auto-eat'
-import { meals, plan, perform } from './survival.js'
+import { follower } from './movement.js'
+import { memoryFor } from './memory.js'
+import { defense, meals, plan, perform } from './survival.js'
 
 const env = process.env
 const players = new Set(env.PLAYERS?.split(',').map(name => name.trim()).filter(Boolean))
@@ -17,6 +19,8 @@ const bot = mineflayer.createBot({
 const { pathfinder, Movements, goals } = navigation
 for (const plugin of [pathfinder, tool.plugin, autoEat, armor]) bot.loadPlugin(plugin)
 
+const guide = follower(bot, env.SMOOTH_FOLLOW !== 'false')
+const settings = { buildHome: env.AUTO_BUILD !== 'false', farm: env.AUTO_FARM === 'true' }
 const threats = new Set(['creeper', 'zombie', 'skeleton', 'witch', 'drowned',
   'husk', 'pillager', 'vindicator', 'warden', 'cave_spider', 'zombie_villager',
   'stray', 'ravager', 'slime', 'bogged', 'phantom', 'blaze', 'wither_skeleton'])
@@ -28,6 +32,7 @@ let nextPlan = 0
 const blocked = new Map()
 
 function halt() {
+  guide.stop()
   if (state === 'surface') bot.setControlState('jump', false)
   if (movingTo || active) bot.pathfinder.setGoal(null)
   movingTo = undefined
@@ -41,16 +46,24 @@ async function run(job) {
   const controller = new AbortController()
   active = controller
   state = [job.kind, job.name || job.block?.name || job.target?.name].filter(Boolean).join(' ')
+  function postpone() {
+    if (!job.key) return
+    blocked.set(job.key, Date.now() + 30000)
+    if (job.block && job.key === job.block.position.toString()) {
+      const failures = [...blocked].filter(([k, until]) => k.startsWith('(') && until > Date.now()).slice(-24)
+      settings.memory.save({ failures })
+    }
+  }
   const timeout = setTimeout(() => {
-    if (job.key) blocked.set(job.key, Date.now() + 30000)
+    postpone()
     halt()
-  }, 18000)
+  }, job.kind === 'smelt' ? 30000 : 18000)
   try {
     await perform(bot, job, controller.signal)
   } catch (err) {
     if (!controller.signal.aborted) {
       console.warn(state, err.message)
-      if (job.key) blocked.set(job.key, Date.now() + 30000)
+      postpone()
       if (job.table) blocked.set(job.table.position.toString(), Date.now() + 30000)
     }
   } finally {
@@ -85,6 +98,15 @@ async function tick() {
   const target = order && bot.players[order.player]?.entity
   const priority = decide({ danger, hungry: Date.now() >= nextMeal, food, order: order?.action, visible: target })
   if (priority === 'escape') {
+    const fight = autonomous && env.AUTO_DEFEND !== 'false' && defense(bot, danger)
+    if (fight && !bot.nearestEntity(e => e !== danger && threats.has(e.name) && pos.distanceTo(e.position) < 7)) {
+      if (!active) {
+        halt()
+        return run(fight)
+      }
+      if (!state.startsWith('defend ')) halt()
+      return
+    }
     if (state !== 'escape') halt()
     state = 'escape'
     if (movingTo !== danger || !bot.pathfinder.isMoving()) {
@@ -103,19 +125,26 @@ async function tick() {
     halt()
     return run({ kind: 'eat', food })
   }
+  if (order?.action === 'home') {
+    const point = settings.memory.point('home')
+    if (!point || pos.floored().equals(point) || blocked.has('home')) {
+      order = undefined
+      state = 'idle'
+      bot.chat(point && pos.floored().equals(point) ? 'Aku sudah di rumah.' : 'Jalur pulang terhalang.')
+      return
+    }
+    return run({ kind: 'travel', key: 'home', point })
+  }
   if (priority === 'follow' || priority === 'come') {
     state = priority
     if (priority === 'come' && pos.distanceTo(target.position) <= 2.5) {
       halt()
       order = undefined
       bot.chat('Aku sudah sampai.')
-    } else if (movingTo !== target) {
-      bot.pathfinder.setGoal(new goals.GoalFollow(target, 2), true)
-      movingTo = target
-    }
+    } else guide.follow(target)
     return
   }
-  if (movingTo) halt()
+  if (movingTo || state === 'follow' || state === 'come') halt()
   if (order || !autonomous || bot.game.gameMode !== 'survival') {
     state = priority
     return
@@ -123,7 +152,7 @@ async function tick() {
   if (Date.now() < nextPlan) return
   nextPlan = Date.now() + 3000
   for (const [key, until] of blocked) if (until < Date.now()) blocked.delete(key)
-  let job = plan(bot, blocked, hunt)
+  let job = plan(bot, blocked, hunt, settings)
   if (blocked.has(job.key)) job = { kind: 'explore' }
   if (job.kind === 'rest' || job.kind === 'full') {
     state = job.kind
@@ -153,14 +182,19 @@ bot.on('chat', async (player, message) => {
     const items = bot.inventory.items().map(i => i.count + ' ' + i.name)
     return bot.chat('Tas: ' + (items.join(', ').slice(0, 200) || 'kosong'))
   }
-  if (!['stop', 'follow', 'come', 'survival'].includes(action)) {
-    return bot.chat('Coba: Aether survival / ikut aku / sini / stop / status / tas')
+  if (action === 'home' && !settings.memory.point('home')) return bot.chat('Belum ada pondok.')
+  if (!['stop', 'follow', 'come', 'survival', 'home'].includes(action)) {
+    return bot.chat('Coba: Aether survival / pulang / ikut aku / sini / stop / status / tas')
   }
   revision++
   halt()
   if (bot.isSleeping) bot.wake().catch(err => console.warn(err.message))
   autonomous = action === 'survival'
-  order = ['follow', 'come'].includes(action) ? { action, player } : undefined
+  order = ['follow', 'come', 'home'].includes(action) ? { action, player } : undefined
+  if (action === 'home') {
+    blocked.delete('home')
+    return bot.chat('Aku pulang.')
+  }
   if (autonomous) {
     nextPlan = 0
     return bot.chat('Mode survival aktif.')
@@ -178,8 +212,14 @@ function reset() {
 }
 bot.on('spawn', () => {
   reset()
+  settings.memory = memoryFor([env.MC_HOST || 'localhost', env.MC_PORT || '25565',
+    bot.username, bot.game?.dimension])
+  for (const [key, until] of settings.memory.data.failures || []) {
+    if (until > Date.now()) blocked.set(key, until)
+  }
   const moves = new Movements(bot)
   moves.canDig = false
+  moves.canOpenDoors = false
   moves.allow1by1towers = false
   moves.scafoldingBlocks = []
   moves.allowParkour = false

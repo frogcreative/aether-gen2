@@ -1,5 +1,6 @@
 const commands = {
   survival: /^(survival|mandiri|lanjut|resume)$/,
+  home: /^(pulang|home|balik ke rumah)$/,
   follow: /^(follow( me)?|ikut(in|i)?( aku| gue| gw)?)$/,
   come: /^(come( here)?|ke sini|kesini|sini)$/,
   stop: /^(stop|berhenti|diam|diem|tunggu)$/,
@@ -21,7 +22,7 @@ export function decide({ danger, hungry, food, order, visible }) {
 }
 
 export async function clarify(text, apiKey, model, request = fetch) {
-  const options = [...Object.keys(commands).filter(k => k !== 'survival'), 'unknown']
+  const options = [...Object.keys(commands).filter(k => !['survival', 'home'].includes(k)), 'unknown']
   const response = await request('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     signal: AbortSignal.timeout(6000),
