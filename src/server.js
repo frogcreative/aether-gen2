@@ -1,3 +1,4 @@
+import mineflayer from 'mineflayer'
 import { createInterface } from 'node:readline'
 import { Vec3 } from 'vec3'
 
@@ -34,7 +35,12 @@ export function serverConfig(env) {
     if (r.source === 'sign' || r.source === 'anvil') return !validText(r.input) || r.input.length > 45
     return !serverSources.includes(r.source) || !validReply(r.reply)
   })) throw new Error('Aturan SERVER_DIALOGS tidak valid. Lihat README.')
-  return { password, rules, success: normalize(env.SERVER_AUTH_SUCCESS), register: env.SERVER_REGISTER !== 'false' }
+  const requested = env.MC_VERSION?.trim()
+  const version = requested && requested !== 'auto' ? requested : false
+  if (version && !mineflayer.testedVersions.includes(version)) {
+    throw new Error('MC_VERSION tidak didukung. Pilih auto atau ' + mineflayer.testedVersions.join(', '))
+  }
+  return { version, password, rules, success: normalize(env.SERVER_AUTH_SUCCESS), register: env.SERVER_REGISTER !== 'false' }
 }
 
 export function serverSession(bot, config, interrupt, log = console.log, terminal = process.stdin.isTTY) {

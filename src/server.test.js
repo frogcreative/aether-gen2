@@ -134,3 +134,10 @@ test('delayed GUI contents can fill the configured slot only once', async () => 
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(out, [[0, 0, 0]])
 })
+
+test('pin client protocol for ViaProxy or use auto detection', () => {
+  assert.equal(serverConfig({}).version, false)
+  assert.equal(serverConfig({ MC_VERSION: 'auto' }).version, false)
+  assert.equal(serverConfig({ MC_VERSION: '26.1' }).version, '26.1')
+  assert.throws(() => serverConfig({ MC_VERSION: 'invalid' }), /MC_VERSION/)
+})

@@ -17,6 +17,7 @@ const authConfig = serverConfig(env)
 const players = new Set(env.PLAYERS?.split(',').map(name => name.trim()).filter(Boolean))
 if (!players.size) console.warn('PLAYERS kosong, perintah chat dinonaktifkan.')
 const bot = mineflayer.createBot({
+  version: authConfig.version,
   host: env.MC_HOST || 'localhost', port: Number(env.MC_PORT || 25565),
   username: env.MC_USERNAME || 'Aether', auth: env.MC_AUTH || 'offline',
   hideErrors: true, profilesFolder: '.auth'
@@ -271,6 +272,7 @@ function reset() {
   blocked.clear()
   state = 'idle'
 }
+bot.on('login', () => console.log('Protokol Minecraft Java:', bot.version))
 bot.on('spawn', () => {
   reset()
   settings.memory = memoryFor([env.MC_HOST || 'localhost', env.MC_PORT || '25565',

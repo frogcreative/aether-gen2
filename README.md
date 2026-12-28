@@ -1,4 +1,4 @@
-# Aether Gen 2 · v1.1.0
+# Aether Gen 2 · v1.1.1
 
 [Catatan patch](changelog.md)
 
@@ -37,6 +37,53 @@ npm start
 | PARKOUR | Bawaan false. Mengizinkan lompatan Pathfinder yang lebih berisiko |
 | HUT_SIZE | Bawaan 3. Pilih 5 untuk memakai 55 papan dengan ruang dalam 3×3 pada pembangunan baru |
 | GROQ_API_KEY, GROQ_MODEL | Opsional. Pilih model yang mendukung output JSON. Simpan kunci di .env dan jangan bagikan folder .auth |
+
+## VPS Ubuntu atau Debian dengan ViaProxy
+
+Contoh ini memakai akun Linux biasa dan ViaProxy yang sudah berjalan di VPS yang sama.
+Pastikan ViaProxy mendukung klien 26.1 dan server tujuan 26.3. Atur alamat tujuan di ViaProxy.
+Gunakan listener lokal agar port proxy tidak perlu dibuka ke internet.
+
+```bash
+sudo apt update
+sudo apt install -y git tmux nano curl ca-certificates
+# Lewati tiga baris berikut jika Node.js 24 sudah tersedia.
+git clone --branch v0.40.3 --depth 1 https://github.com/nvm-sh/nvm.git "$HOME/.nvm"
+. "$HOME/.nvm/nvm.sh"
+nvm install 24
+node -v
+git clone https://github.com/frogcreative/aether-gen2.git
+cd aether-gen2
+npm ci
+cp -n .env.example .env
+chmod 600 .env
+nano .env
+```
+
+Contoh untuk listener offline di loopback. Sesuaikan port dengan ViaProxy. Gunakan akun Microsoft jika listener mewajibkan autentikasi Microsoft.
+
+```dotenv
+MC_HOST=127.0.0.1
+MC_PORT=25568
+MC_VERSION=26.1
+MC_AUTH=offline
+MC_USERNAME=Aether
+PLAYERS=NamaKamu
+AUTO_SURVIVAL=false
+```
+
+`MC_VERSION=auto` mengaktifkan deteksi otomatis. Untuk mengunci protokol, gunakan versi klien yang didukung Mineflayer. Port 25568 hanya contoh. Jalankan `ss -ltn` untuk melihat port yang aktif. Bila server meminta login plugin, lihat bagian berikut.
+
+```bash
+tmux new -s aether
+# Di dalam tmux
+cd ~/aether-gen2
+[ ! -s "$HOME/.nvm/nvm.sh" ] || . "$HOME/.nvm/nvm.sh"
+npm start
+```
+
+Cari log `Protokol Minecraft Java: 26.1`. Coba `Aether status` dari akun pemain yang diizinkan, lalu `Aether survival` jika bot boleh mengubah dunia. Lepas sesi dengan Ctrl+B lalu D. Setelah SSH ulang, jalankan `tmux attach -t aether`. Ctrl+C menghentikan bot. Setelah reboot VPS, jalankan ulang ViaProxy dan bot.
+Untuk memperbarui instalasi, hentikan bot lalu jalankan `git pull --ff-only`, `npm ci`, dan `npm start` di folder repo. Pertahankan file `.env` lama.
 
 ## Login plugin server dan dialog
 

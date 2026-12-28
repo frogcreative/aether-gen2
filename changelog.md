@@ -1,5 +1,9 @@
 # Catatan patch Aether Gen 2
 
+## v1.1.1 — Versi klien untuk ViaProxy
+
+MC_VERSION=26.1 mengunci protokol klien ke 775. Nilai bawaan auto mempertahankan deteksi otomatis. Tambahkan log versi saat login dan [panduan VPS](README.md#vps-ubuntu-atau-debian-dengan-viaproxy). 38 tes lokal, handshake 26.1, dan simulasi 1.16.5 lulus. Koneksi ke server 26.3 melalui ViaProxy belum diuji.
+
 ## v1.1.0 — Login server dan pilihan GUI
 
 Tambahkan SERVER_PASSWORD di .env lokal untuk mengaktifkan /register dan /login berdasarkan petunjuk server. Bot menunggu konfirmasi sebelum kembali bekerja. SERVER_DIALOGS mengatur klik slot, isian anvil atau sign, serta balasan pesan sistem, judul, dan dialog Java berbasis perintah. Gunakan menu, pilih, isi, jawab, tutup, atau lanjut di terminal untuk menangani pilihan manual. Formulir native kompleks belum didukung.

@@ -95,7 +95,7 @@ server.on('listening', async () => {
   Object.assign(process.env, {
     SERVER_PASSWORD: 'localTest', SERVER_REGISTER: 'true', SERVER_AUTH_SUCCESS: '',
     SERVER_DIALOGS: JSON.stringify([{ source: 'menu', match: 'Pilih Mode', item: 'grass_block', slot: 13 }]),
-    PLAYERS: 'Steve', MC_HOST: host, MC_PORT: String(port), MC_AUTH: 'offline',
+    MC_VERSION: version, PLAYERS: 'Steve', MC_HOST: host, MC_PORT: String(port), MC_AUTH: 'offline',
     MC_USERNAME: 'Aether', AUTO_SURVIVAL: 'true', GROQ_API_KEY: ''
   })
   await import('../src/index.js')
